@@ -1,0 +1,36 @@
+{
+    "short_name": "BizCore",
+    "name": "BizCore | Sistema de Gestión de Purificadoras",
+    "icons": [
+        {
+            "src": "/img/app-icon-192.png",
+            "type": "image/png",
+            "sizes": "192x192",
+            "purpose": "any"
+        },
+        {
+            "src": "/img/app-icon-192.png",
+            "type": "image/png",
+            "sizes": "192x192",
+            "purpose": "maskable"
+        },
+        {
+            "src": "/img/app-icon-512.png",
+            "type": "image/png",
+            "sizes": "512x512",
+            "purpose": "any"
+        },
+        {
+            "src": "/img/app-icon-512.png",
+            "type": "image/png",
+            "sizes": "512x512",
+            "purpose": "maskable"
+        }
+    ],
+    "start_url": "/",
+    "background_color": "#0e2036",
+    "display": "standalone",
+    "scope": "/",
+    "theme_color": "#0e2036",
+    "description": "La plataforma líder para la administración eficiente de empresas purificadoras de agua."
+}

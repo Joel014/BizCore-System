@@ -1,0 +1,51 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // HELPER: Verificar si el usuario es SuperAdmin de forma segura
+    function isSuperAdmin() {
+      let userPath = /databases/$(database)/documents/usuarios/$(request.auth.token.email.lower());
+      return request.auth != null && exists(userPath) && get(userPath).data.role == 'superadmin';
+    }
+
+    // HELPER: Verificar pertenencia al negocio de forma segura
+    function belongsToBusiness(bizId) {
+      let userPath = /databases/$(database)/documents/usuarios/$(request.auth.token.email.lower());
+      return request.auth != null && exists(userPath) && get(userPath).data.businessId == bizId;
+    }
+
+    // Reglas para Colección: USUARIOS
+    match /usuarios/{email} {
+      allow read: if request.auth != null && (request.auth.token.email.lower() == email.lower() || isSuperAdmin());
+      allow write: if isSuperAdmin() || (request.auth != null && request.auth.token.email.lower() == email.lower());
+    }
+
+    // Reglas para Colección: NEGOCIOS (Configuración)
+    match /negocios/{bizId} {
+      allow read: if request.auth != null && (belongsToBusiness(bizId) || isSuperAdmin());
+      allow write: if isSuperAdmin() || belongsToBusiness(bizId);
+    }
+
+    // Reglas Genéricas para datos vinculados a BusinessId
+    match /{collection}/{docId} {
+      
+      // 1. PRIORIDAD: Colecciones operativas (Lista Blanca)
+      allow read, write: if request.auth != null && 
+        collection in [
+          'ventas', 'asistencia', 'inventario', 'proveedores', 'ruta_dia', 
+          'clientes', 'empleados', 'produccion', 'filtros_planta', 
+          'mantenimientos_filtros', 'notificaciones_globales', 'config', 'config_filtros'
+        ];
+
+      // 2. SEGURIDAD: Validación por Negocio para otras colecciones
+      allow read, write: if request.auth != null && (
+        isSuperAdmin() || 
+        (
+          exists(/databases/$(database)/documents/usuarios/$(request.auth.token.email.lower())) &&
+          (resource == null || resource.data.businessId == get(/databases/$(database)/documents/usuarios/$(request.auth.token.email.lower())).data.businessId) &&
+          (request.resource == null || request.resource.data.businessId == get(/databases/$(database)/documents/usuarios/$(request.auth.token.email.lower())).data.businessId)
+        )
+      );
+    }
+  }
+}
