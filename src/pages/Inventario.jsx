@@ -9,7 +9,7 @@ import {
 import Swal from 'sweetalert2';
 
 const Inventario = () => {
-    const { inventario, loadingData: globalLoading, businessId } = useData();
+    const { inventario, proveedores, loadingData: globalLoading, businessId } = useData();
     const [searchTerm, setSearchTerm] = useState('');
     const [loading, setLoading] = useState(false);
 
@@ -98,6 +98,19 @@ const Inventario = () => {
                 cantidadActual: nuevaCantidad,
                 updatedAt: serverTimestamp()
             });
+
+            // Registrar el movimiento
+            await addDoc(collection(db, "movimientos"), {
+                businessId,
+                productId: ajusteItem.id,
+                date: new Date().toISOString(),
+                type: tipoAjuste === 'entrada' ? 'IN' : 'OUT',
+                reason: 'AJUSTE',
+                quantity: cantidad,
+                notes: `Ajuste manual desde inventario`,
+                createdAt: serverTimestamp()
+            });
+
             setShowAjusteModal(false);
             setAjusteCantidad('');
             setAjusteItem(null);
@@ -205,8 +218,8 @@ const Inventario = () => {
                     marginBottom: '20px' 
                 }}>
                     <div style={{ background: 'rgba(255,255,255,0.03)', padding: isMobile ? '10px' : '15px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.05)' }}>
-                        <div style={{ fontSize: isMobile ? '10px' : '12px', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '3px' }}>Artículos</div>
-                        <div style={{ fontSize: isMobile ? '20px' : '24px', fontWeight: '800', color: 'white' }}>{inventario.length}</div>
+                        <div style={{ fontSize: 'clamp(10px, 3vw, 12px)', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '3px' }}>Artículos</div>
+                        <div style={{ fontSize: 'clamp(18px, 5vw, 24px)', fontWeight: '800', color: 'white' }}>{inventario.length}</div>
                     </div>
                     <div style={{ 
                         background: itemsBajoStock.length > 0 ? 'rgba(231, 76, 60, 0.1)' : 'rgba(46, 204, 113, 0.1)', 
@@ -214,10 +227,10 @@ const Inventario = () => {
                         borderRadius: '12px', 
                         border: itemsBajoStock.length > 0 ? '1px solid rgba(231, 76, 60, 0.3)' : '1px solid rgba(46, 204, 113, 0.3)' 
                     }}>
-                        <div style={{ fontSize: isMobile ? '10px' : '12px', color: itemsBajoStock.length > 0 ? '#e74c3c' : '#2ecc71', textTransform: 'uppercase', marginBottom: '3px' }}>
+                        <div style={{ fontSize: 'clamp(10px, 3vw, 12px)', color: itemsBajoStock.length > 0 ? '#e74c3c' : '#2ecc71', textTransform: 'uppercase', marginBottom: '3px' }}>
                             {itemsBajoStock.length > 0 ? <><i className="bi bi-exclamation-triangle-fill"></i> Alertas</> : <><i className="bi bi-check-circle-fill"></i> Todo OK</>}
                         </div>
-                        <div style={{ fontSize: isMobile ? '20px' : '24px', fontWeight: '800', color: itemsBajoStock.length > 0 ? '#e74c3c' : '#2ecc71' }}>{itemsBajoStock.length}</div>
+                        <div style={{ fontSize: 'clamp(18px, 5vw, 24px)', fontWeight: '800', color: itemsBajoStock.length > 0 ? '#e74c3c' : '#2ecc71' }}>{itemsBajoStock.length}</div>
                     </div>
                 </div>
 

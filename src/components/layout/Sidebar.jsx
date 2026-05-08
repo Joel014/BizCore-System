@@ -6,7 +6,7 @@ import Swal from 'sweetalert2';
 
 const Sidebar = ({ isOpen, toggleDrawer }) => {
     const { logout, hasPermission, isSuperAdmin, isMasterAdmin, userMetadata, businessPlan, simulatedPlan, setSimulatedPlan, isFeatureLocked } = useAuth();
-    const { profile } = useData();
+    const { profile, rutaDia = [] } = useData();
     const { config: globalConfig } = useGlobalConfig();
     const navigate = useNavigate();
     const location = useLocation();
@@ -174,7 +174,7 @@ const Sidebar = ({ isOpen, toggleDrawer }) => {
 
                 {/* Categoría: Finanzas */}
                 <div className="nav-category">
-                    <div className="category-title">Finanzas & Analytics</div>
+                    <div className="category-title">Finanzas y Analítica</div>
                     <div className="category-links">
                         <NavItem to="/gastos" icon="bi bi-wallet2" label="Gastos" feature="gastos" />
                         <NavItem to="/reportes" icon="bi bi-graph-up-arrow" label="Reportes" feature="reportes" />
@@ -188,7 +188,7 @@ const Sidebar = ({ isOpen, toggleDrawer }) => {
                     <div className="category-title">Administración</div>
                     <div className="category-links">
                         <NavItem to="/clientes" icon="bi bi-people" label="Clientes" feature="clientes" />
-                        <NavItem to="/empleados" icon="bi bi-person-badge" label="HR" feature="empleados" />
+                        <NavItem to="/empleados" icon="bi bi-person-badge" label="RH" feature="empleados" />
                         <NavItem to="/proveedores" icon="bi bi-truck-flatbed" label="Proveedores" feature="proveedores" />
                         <NavItem to="/inventario" icon="bi bi-box-seam" label="Inventario" feature="inventario" />
                     </div>

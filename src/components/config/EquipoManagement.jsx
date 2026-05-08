@@ -31,7 +31,7 @@ const EquipoManagement = () => {
     const [editPermissions, setEditPermissions] = useState([]);
 
     const currentPlan = config?.plan || 'basico';
-    const userLimit = currentPlan === 'pro' ? 2 : (currentPlan === 'estandar' ? 1 : 0);
+    const userLimit = currentPlan === 'pro' ? 5 : (currentPlan === 'estandar' ? 2 : 0);
     const hasAccess = userLimit > 0;
 
     useEffect(() => {
@@ -58,9 +58,13 @@ const EquipoManagement = () => {
             return Swal.fire('Límite alcanzado', `Tu plan actual permite un máximo de ${userLimit} operador(es).`, 'warning');
         }
 
-        const emailClean = newEmail.trim().toLowerCase();
+        // Construir email completo con el dominio automático
+        const prefix = newEmail.trim().toLowerCase().replace(/@.*$/, ''); 
+        // Usamos bizcore.app como estándar pero permitimos que sea dinámico si fuera necesario
+        const emailClean = `${prefix}@admin.bizcore.app`; 
         const pwd = newPass.trim();
-        if (!emailClean || !newName.trim() || pwd.length < 6) {
+
+        if (!prefix || !newName.trim() || pwd.length < 6) {
             return Swal.fire('Aviso', 'Completa todos los campos (mínimo 6 caracteres de clave)', 'warning');
         }
 
@@ -79,9 +83,10 @@ const EquipoManagement = () => {
             await setDoc(doc(db, "usuarios", emailClean), {
                 email: emailClean,
                 name: newName.trim(),
+                password: pwd, 
                 role: 'operator',
                 type: newRole,
-                businessId: businessId,
+                businessId: businessId || 'admin',
                 permissions: newPermissions,
                 createdAt: serverTimestamp(),
                 createdBy: userMetadata?.email || 'admin'
@@ -91,7 +96,18 @@ const EquipoManagement = () => {
             await signOut(secondaryAuth);
             await deleteApp(secondaryApp);
 
-            Swal.fire('¡Éxito!', `Usuario "${newName}" creado correctamente.`, 'success');
+            Swal.fire({
+                title: '¡Éxito!',
+                html: `
+                    <div style="text-align: left; background: rgba(0,0,0,0.2); padding: 15px; border-radius: 10px; border: 1px solid rgba(0,193,182,0.2);">
+                        <p style="color: white; margin-bottom: 5px;">Usuario "${newName}" creado correctamente.</p>
+                        <p style="font-size: 13px; color: var(--text-muted);">Email: <b>${emailClean}</b></p>
+                        <p style="font-size: 13px; color: var(--text-muted);">Clave: <b>${pwd}</b></p>
+                        <p style="font-size: 11px; color: #ffc107; margin-top: 10px; font-style: italic;">Copia estos datos ahora, la clave no será visible después por seguridad.</p>
+                    </div>
+                `,
+                icon: 'success'
+            });
             setShowAddModal(false);
             setNewEmail(''); setNewName(''); setNewPass('');
             setNewPermissions(['dashboard', 'planta']);
@@ -212,7 +228,7 @@ const EquipoManagement = () => {
                 </div>
                 <h4 style={{ color: 'white', marginBottom: '10px' }}>Gestión de Equipo (Estándar/PRO)</h4>
                 <p style={{ color: 'var(--text-muted)', fontSize: '14px' }}>
-                    Esta función está disponible para clientes con **Plan Estándar** (1 usuario) y **Plan Pro** (2 usuarios). 
+                    Esta función está disponible para clientes con **Plan Estándar** (2 usuarios) y **Plan Pro** (5 usuarios). 
                     Mejora tu plan para agregar operadores y gestionar sus permisos.
                 </p>
                 <button className="btn-premium-grad orange" style={{ marginTop: '15px', width: 'auto', padding: '10px 30px' }}>
@@ -277,7 +293,7 @@ const EquipoManagement = () => {
                                 </div>
 
                                 <div className="permissions-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(90px, 1fr))', gap: '8px' }}>
-                                    {['dashboard', 'planta', 'camion', 'ruta', 'historial', 'gastos', 'clientes', 'inventario', 'proveedores', 'empleados'].map(perm => (
+                                    {['dashboard', 'produccion', 'planta', 'camion', 'ruta', 'historial', 'gastos', 'clientes', 'inventario', 'proveedores', 'empleados'].map(perm => (
                                         <button
                                             key={perm}
                                             onClick={() => togglePermission(op, perm)}
@@ -308,10 +324,17 @@ const EquipoManagement = () => {
                 </div>
             </div>
 
-            {/* Modal de Agregar Usuario - FUERA DEL CONTENEDOR GLASS PARA EVITAR CLIPPING */}
             {showAddModal && (
-                <div className="premium-modal-overlay" style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', background: 'rgba(0,0,0,0.85)', zIndex: 9999, display: 'flex', justifyContent: 'center', alignItems: 'center', backdropFilter: 'blur(10px)' }}>
-                    <div className="produccion-glass-card animate__animated animate__zoomIn" style={{ width: '95%', maxWidth: '500px', padding: '30px', position: 'relative', border: '1px solid rgba(0, 193, 182, 0.3)' }}>
+                <div 
+                    className="premium-modal-overlay" 
+                    onClick={() => setShowAddModal(false)}
+                    style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', background: 'rgba(0,0,0,0.85)', zIndex: 9999, display: 'flex', justifyContent: 'center', alignItems: 'center', backdropFilter: 'blur(10px)' }}
+                >
+                    <div 
+                        className="produccion-glass-card animate__animated animate__zoomIn" 
+                        onClick={(e) => e.stopPropagation()}
+                        style={{ width: '95%', maxWidth: '500px', padding: '30px', position: 'relative', border: '1px solid rgba(0, 193, 182, 0.3)' }}
+                    >
                         <button onClick={() => setShowAddModal(false)} style={{ position: 'absolute', top: '20px', right: '20px', background: 'none', border: 'none', color: 'rgba(255,255,255,0.3)', fontSize: '24px', cursor: 'pointer' }}>
                             <i className="bi bi-x-lg"></i>
                         </button>
@@ -331,8 +354,18 @@ const EquipoManagement = () => {
                                     <input type="text" className="prod-modern-input" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Ej: Juan Perez" required style={{ width: '100%' }} />
                                 </div>
                                 <div className="prod-input-group">
-                                    <label style={{ fontSize: '11px', color: 'rgba(255,255,255,0.6)', marginBottom: '5px', display: 'block' }}>Email Acceso</label>
-                                    <input type="email" className="prod-modern-input" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} placeholder="juan@correo.com" required style={{ width: '100%' }} />
+                                    <label style={{ fontSize: '11px', color: 'rgba(255,255,255,0.6)', marginBottom: '5px', display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Usuario (Automático)</label>
+                                    <div style={{ display: 'flex', alignItems: 'center', background: 'rgba(255, 255, 255, 0.02)', borderRadius: '10px', border: '1px solid rgba(255, 255, 255, 0.1)', overflow: 'hidden' }}>
+                                        <input 
+                                            type="text" 
+                                            value={newEmail} 
+                                            onChange={(e) => setNewEmail(e.target.value.toLowerCase().replace(/\s+/g, ''))} 
+                                            placeholder="ej: manuel" 
+                                            required 
+                                            style={{ flex: 1, padding: '10px', background: 'transparent', border: 'none', color: 'white', fontSize: '14px', outline: 'none' }} 
+                                        />
+                                        <span style={{ padding: '0 10px', color: 'var(--text-muted)', fontSize: '11px', background: 'rgba(0, 0, 0, 0.2)', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', height: '100%' }}>@admin.bizcore.app</span>
+                                    </div>
                                 </div>
                             </div>
 
@@ -366,6 +399,7 @@ const EquipoManagement = () => {
                                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }}>
                                     {[
                                         { id: 'dashboard', icon: 'bi-grid-fill' },
+                                        { id: 'produccion', icon: 'bi-droplet-half' },
                                         { id: 'planta', icon: 'bi-shop' },
                                         { id: 'camion', icon: 'bi-truck' },
                                         { id: 'ruta', icon: 'bi-list-check' },
@@ -399,9 +433,17 @@ const EquipoManagement = () => {
 
             {/* Modal de Editar Usuario */}
             {showEditModal && editingOp && (
-                <div className="premium-modal-overlay" style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', background: 'rgba(0,0,0,0.85)', zIndex: 9999, display: 'flex', justifyContent: 'center', alignItems: 'center', backdropFilter: 'blur(10px)' }}>
-                    <div className="produccion-glass-card animate__animated animate__fadeInUp" style={{ width: '95%', maxWidth: '500px', padding: '30px', position: 'relative', border: '1px solid rgba(0, 193, 182, 0.3)' }}>
-                        <button onClick={() => setShowEditModal(false)} style={{ position: 'absolute', top: '20px', right: '20px', background: 'none', border: 'none', color: 'rgba(255,255,255,0.3)', fontSize: '24px', cursor: 'pointer' }}>
+                <div 
+                    className="premium-modal-overlay" 
+                    onClick={() => setShowEditModal(false)}
+                    style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', background: 'rgba(0,0,0,0.85)', zIndex: 9999, display: 'flex', justifyContent: 'center', alignItems: 'center', backdropFilter: 'blur(10px)' }}
+                >
+                    <div 
+                        className="produccion-glass-card animate__animated animate__fadeInUp" 
+                        onClick={(e) => e.stopPropagation()}
+                        style={{ width: '95%', maxWidth: '500px', maxHeight: '90vh', overflowY: 'auto', padding: '30px', position: 'relative', border: '1px solid rgba(0, 193, 182, 0.3)' }}
+                    >
+                        <button onClick={() => setShowEditModal(false)} style={{ position: 'absolute', top: '20px', right: '20px', background: 'none', border: 'none', color: 'rgba(255,255,255,0.3)', fontSize: '24px', cursor: 'pointer', zIndex: 10 }}>
                             <i className="bi bi-x-lg"></i>
                         </button>
 
@@ -419,23 +461,63 @@ const EquipoManagement = () => {
                                 <input type="text" className="prod-modern-input" value={editName} onChange={(e) => setEditName(e.target.value)} placeholder="Ej: Juan Perez" required style={{ width: '100%' }} />
                             </div>
 
-                            <div className="prod-input-group">
-                                <label style={{ fontSize: '11px', color: 'rgba(255,255,255,0.6)', marginBottom: '5px', display: 'block' }}>Seguridad de Cuenta</label>
+                            <div className="prod-input-group" style={{ background: 'rgba(255, 255, 255, 0.02)', padding: '15px', borderRadius: '15px', border: '1px solid rgba(255, 255, 255, 0.05)' }}>
+                                <label style={{ fontSize: '12px', color: 'white', marginBottom: '15px', display: 'block', fontWeight: '700', letterSpacing: '0.5px' }}>CREDENCIALES DE ACCESO</label>
+                                
+                                <div style={{ marginBottom: '15px' }}>
+                                    <label style={{ fontSize: '10px', color: 'rgba(255, 255, 255, 0.5)', marginBottom: '5px', display: 'block', textTransform: 'uppercase' }}>Usuario</label>
+                                    <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+                                        <input type="text" className="prod-modern-input" readOnly value={editingOp.email} style={{ flex: 1, height: '42px', opacity: 0.8, background: 'rgba(255, 255, 255, 0.03)', fontSize: '13px' }} />
+                                        <button 
+                                            type="button" 
+                                            className="btn-action-glass" 
+                                            title="Copiar Usuario"
+                                            onClick={() => { navigator.clipboard.writeText(editingOp.email); }}
+                                            style={{ width: '42px', height: '42px', color: 'var(--primary)', borderRadius: '10px', border: '1px solid rgba(0, 193, 182, 0.2)', background: 'rgba(0, 193, 182, 0.05)' }}
+                                        >
+                                            <i className="bi bi-files" style={{ fontSize: '16px' }}></i>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label style={{ fontSize: '10px', color: 'rgba(255, 255, 255, 0.5)', marginBottom: '5px', display: 'block', textTransform: 'uppercase' }}>Contraseña</label>
+                                    <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+                                        <input 
+                                            type="text" 
+                                            className="prod-modern-input" 
+                                            readOnly 
+                                            placeholder={editingOp.password ? "" : "No disponible (Usuario antiguo)"} 
+                                            value={editingOp.password || ""} 
+                                            style={{ flex: 1, height: '42px', opacity: 0.8, background: 'rgba(255, 255, 255, 0.03)', fontSize: '13px' }} 
+                                        />
+                                        <button 
+                                            type="button" 
+                                            className="btn-action-glass" 
+                                            title="Copiar Contraseña"
+                                            disabled={!editingOp.password}
+                                            onClick={() => { navigator.clipboard.writeText(editingOp.password); Swal.fire({ title: 'Clave Copiada', icon: 'success', timer: 1000, showConfirmButton: false }); }}
+                                            style={{ width: '42px', height: '42px', color: '#ffc107', borderRadius: '10px', border: '1px solid rgba(255, 193, 7, 0.2)', background: 'rgba(255, 193, 7, 0.05)', opacity: editingOp.password ? 1 : 0.5 }}
+                                        >
+                                            <i className="bi bi-files" style={{ fontSize: '16px' }}></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <p style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '12px', lineHeight: '1.4', fontStyle: 'italic' }}>
+                                    <i className="bi bi-info-circle"></i> Estas credenciales son para uso exclusivo del operador.
+                                </p>
                                 <button 
                                     type="button" 
                                     className="btn-action-glass" 
-                                    style={{ width: '100%', height: '45px', gap: '10px', fontSize: '13px', border: '1px solid rgba(0,193,182,0.2)' }}
+                                    style={{ width: '100%', height: '35px', gap: '10px', fontSize: '11px', border: '1px solid rgba(0,193,182,0.1)', marginTop: '10px' }}
                                     onClick={() => handleResetPassword(editingOp.email)}
                                 >
-                                    <i className="bi bi-envelope-check"></i> Enviar Correo de Recuperación
+                                    <i className="bi bi-envelope-check"></i> Enviar link para cambiar clave
                                 </button>
-                                <p style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '8px', lineHeight: '1.4' }}>
-                                    <i className="bi bi-shield-lock"></i> Por seguridad, el administrador no puede ver ni forzar claves. Usa esta opción para que el operador recupere acceso.
-                                </p>
                             </div>
 
                             <div className="role-selector">
-                                <label style={{ fontSize: '11px', color: 'rgba(255,255,255,0.6)', marginBottom: '10px', display: 'block' }}>Espacio de Trabajo Principal</label>
+                                <label style={{ fontSize: '11px', color: 'rgba(255, 255, 255, 0.6)', marginBottom: '10px', display: 'block' }}>Espacio de Trabajo Principal</label>
                                 <div style={{ display: 'flex', gap: '10px' }}>
                                     <button 
                                         type="button" 
@@ -455,10 +537,11 @@ const EquipoManagement = () => {
                             </div>
 
                             <div className="permissions-selector">
-                                <label style={{ fontSize: '11px', color: 'rgba(255,255,255,0.6)', marginBottom: '10px', display: 'block' }}>Secciones Permitidas</label>
+                                <label style={{ fontSize: '11px', color: 'rgba(255, 255, 255, 0.6)', marginBottom: '10px', display: 'block' }}>Secciones Permitidas</label>
                                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }}>
                                     {[
                                         { id: 'dashboard', icon: 'bi-grid-fill' },
+                                        { id: 'produccion', icon: 'bi-droplet-half' },
                                         { id: 'planta', icon: 'bi-shop' },
                                         { id: 'camion', icon: 'bi-truck' },
                                         { id: 'ruta', icon: 'bi-list-check' },

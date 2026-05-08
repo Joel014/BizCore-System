@@ -8,7 +8,14 @@ const DataContext = createContext();
 export const useData = () => useContext(DataContext);
 
 export const DataProvider = ({ children }) => {
-    const { currentUser, businessId, simulatedPlan, isSuperAdmin, isAdmin } = useAuth();
+    const auth = useAuth();
+    
+    // Safety check: if auth is not yet available, don't crash
+    if (!auth || Object.keys(auth).length === 0) {
+        return children; // O podrías retornar un cargando si prefieres
+    }
+
+    const { currentUser, businessId, simulatedPlan, isSuperAdmin, isAdmin } = auth;
     
     // Demo data for Simulation Mode
     const DEMO_CONFIG = {
@@ -60,6 +67,8 @@ export const DataProvider = ({ children }) => {
         photoBase64: null
     });
     const [businessStatus, setBusinessStatus] = useState('active');
+    const [notifications, setNotifications] = useState([]);
+    const [globalNotifications, setGlobalNotifications] = useState([]);
     const [loadingData, setLoadingData] = useState(true);
 
     // 0. Time-based reset logic (Midnight Refresh)
@@ -139,106 +148,47 @@ export const DataProvider = ({ children }) => {
             setClientes(clientList);
         });
 
-        // 4. Sales Listener (Filtered & Optimized)
+        // 4. Sales Listener (Filtered by businessId)
         const qVentas = query(
-            collection(db, "ventas"), 
+            collection(db, "ventas"),
             where("businessId", "==", businessId)
         );
+
         const unsubscribeVentas = onSnapshot(qVentas, (snapshot) => {
-            const allVentasRaw = snapshot.docs.map(docSnap => {
+            const allVentas = snapshot.docs.map(docSnap => {
                 const data = docSnap.data();
+                // Timestamp normalization
                 let ts = data.timestamp;
-
-                // 1. Precise Timestamp Parsing (Fix for ghost transactions)
-                if (ts && typeof ts === 'object' && ts.toMillis) {
-                    ts = ts.toMillis();
-                } else if (ts && typeof ts === 'object' && ts.seconds) {
-                    ts = ts.seconds * 1000;
-                } else if (typeof ts === 'string') {
-                    const parsed = new Date(ts).getTime();
-                    ts = isNaN(parsed) ? null : parsed;
-                } else if (typeof ts === 'number') {
-                    // Check if in seconds (e.g., 1712246400) vs ms (1712246400000)
-                    if (ts < 1e12) ts = ts * 1000;
-                }
-
-                // 2. Fallback to createdAt if timestamp is missing
+                if (ts && typeof ts === 'object' && ts.toMillis) ts = ts.toMillis();
+                else if (ts && typeof ts === 'object' && ts.seconds) ts = ts.seconds * 1000;
+                else if (typeof ts === 'string') { const p = new Date(ts).getTime(); ts = isNaN(p) ? null : p; }
+                else if (typeof ts === 'number' && ts < 1e12) ts = ts * 1000;
                 if (!ts && data.createdAt) {
                     const ca = data.createdAt;
                     if (typeof ca === 'object' && ca.toMillis) ts = ca.toMillis();
                     else if (typeof ca === 'object' && ca.seconds) ts = ca.seconds * 1000;
-                    else if (typeof ca === 'number') ts = ca < 1e12 ? ca * 1000 : ca;
                 }
-
-                // 3. Robust Naming Logic (User requirement)
                 const tipo = (data.tipo || '').toLowerCase();
                 const subtipo = (data.subtipo || '').toLowerCase();
-                const conceptoOriginal = data.concepto || data.descripcion;
-                
-                let conceptoCalculado = conceptoOriginal;
-                if (!conceptoCalculado || conceptoCalculado === 'Transacción') {
-                    if (tipo === 'gasto' || data.categoria) conceptoCalculado = 'Gasto';
-                    else if (subtipo === 'local') conceptoCalculado = 'Venta Local';
-                    else if (subtipo === 'delivery') conceptoCalculado = 'Delivery';
-                    else if (subtipo === 'camion') conceptoCalculado = 'Venta Camión';
-                    else conceptoCalculado = 'Venta Otros';
-                }
-
-                // 4. Normalized Price & Modality (Camion/Ruta parity)
                 const totalVal = parseFloat(data.total) || 0;
                 const cantVal = parseInt(data.cantidad) || 0;
                 let precio = parseFloat(data.precio || data.precioUnitario) || 0;
-                
-                // Mathematical fallback for missing precioUnitario in historical records
-                if (!precio && totalVal) {
-                    const divisor = cantVal > 0 ? cantVal : 1;
-                    precio = Math.abs(totalVal) / divisor;
-                }
-
+                if (!precio && totalVal && cantVal > 0) precio = Math.abs(totalVal) / cantVal;
                 let modalidad = data.modalidad || '';
                 if (!modalidad && subtipo === 'camion') {
                     if (data.detalles?.includes('Solo')) modalidad = 'Solo';
                     else if (data.detalles?.includes('Ayudante') || data.detalles?.includes('Acompañado')) modalidad = 'Acompañado';
                 }
+                return { id: docSnap.id, ...data, timestamp: ts || 0, total: totalVal, cantidad: cantVal, precio, modalidad, tipo, subtipo };
+            }).sort((a, b) => b.timestamp - a.timestamp);
 
-                return {
-                    id: docSnap.id,
-                    ...data,
-                    timestamp: ts || 0, // Fallback to 0 (History) instead of Date.now() (Today)
-                    total: totalVal,
-                    cantidad: cantVal,
-                    precio: precio,
-                    modalidad: modalidad,
-                    tipo: tipo,
-                    subtipo: subtipo,
-                    concepto: conceptoCalculado
-                };
-            });
-
-            // Sort manually to avoid index requirement in Firestore
-            let allVentas = allVentasRaw.sort((a, b) => b.timestamp - a.timestamp);
-            
-            // SECURITY/SCOPE FILTER: Fine-grained visibility
-            if (!isAdmin && currentUser?.email) {
-                const userEmail = currentUser.email.toLowerCase();
-                allVentas = allVentas.filter(v => {
-                    const tipo = (v.tipo || '').toLowerCase();
-                    
-                    // Rule 1: Gastos (Expenses) are private. Operators only see expenses they registered.
-                    if (tipo === 'gasto') {
-                        const vendedor = (v.vendedor || '').toLowerCase();
-                        const usuario = (v.usuario || '').toLowerCase();
-                        const createdBy = (v.createdBy || '').toLowerCase();
-                        return vendedor === userEmail || usuario === userEmail || createdBy === userEmail;
-                    }
-                    
-                    // Rule 2: Ventas (Sales) are public within the business. 
-                    // This allows operators to see sales registered by the admin.
-                    return true;
-                });
-            }
-
+            // Operators see all sales of their business (not just their own)
             setVentas(allVentas);
+            setVentasDelDia(allVentas.filter(v => {
+                const d = v.fecha?.toDate ? v.fecha.toDate() : (v.fecha ? new Date(v.fecha) : new Date(v.timestamp || 0));
+                const hoy = new Date();
+                return d.getDate() === hoy.getDate() && d.getMonth() === hoy.getMonth() && d.getFullYear() === hoy.getFullYear();
+            }));
             setLoadingData(false);
         }, (error) => {
             console.error("Error loading sales:", error);
@@ -270,16 +220,32 @@ export const DataProvider = ({ children }) => {
         const qRuta = query(collection(db, "ruta_dia"), where("businessId", "==", businessId));
         const unsubscribeRuta = onSnapshot(qRuta, (snapshot) => {
             const list = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-            // Sort manually to avoid index requirement
             const sortedList = list.sort((a, b) => {
                 const timeA = a.createdAt?.toMillis?.() || a.timestamp || 0;
                 const timeB = b.createdAt?.toMillis?.() || b.timestamp || 0;
                 return timeA - timeB;
             });
-            console.log(`RutaDia updated (${businessId}):`, sortedList.length, "items");
             setRutaDia(sortedList);
         }, (error) => {
             console.error("Error loading ruta_dia:", error);
+        });
+
+        // 9. Notifications Listener (Action-based)
+        const qNotifs = query(
+            collection(db, "notificaciones"), 
+            where("businessId", "==", businessId),
+            orderBy("timestamp", "desc")
+        );
+        const unsubscribeNotifs = onSnapshot(qNotifs, (snapshot) => {
+            const list = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            setNotifications(list);
+        });
+        
+        // 10. Global Notifications Listener (Master -> Clients)
+        const qNotif = query(collection(db, "global_notifications"), orderBy("timestamp", "desc"));
+        const unsubscribeGlobalNotif = onSnapshot(qNotif, (snapshot) => {
+            const list = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            setGlobalNotifications(list);
         });
 
         return () => {
@@ -291,6 +257,8 @@ export const DataProvider = ({ children }) => {
             unsubscribeInventario();
             unsubscribeProveedores();
             unsubscribeRuta();
+            unsubscribeNotifs();
+            unsubscribeGlobalNotif();
         };
     }, [currentUser, businessId]);
 
@@ -307,12 +275,15 @@ export const DataProvider = ({ children }) => {
         const getStartTime = (freq) => {
             let start = new Date();
             start.setHours(0, 0, 0, 0);
-            if (freq === 'fortnightly') {
+            const freqLower = (freq || '').toLowerCase();
+            
+            if (freqLower === 'fortnightly' || freqLower === 'quincenal') {
                 if (now.getDate() <= 15) start.setDate(1);
                 else start.setDate(16);
-            } else if (freq === 'monthly') {
+            } else if (freqLower === 'monthly' || freqLower === 'mensual') {
                 start.setDate(1);
             }
+            // Por defecto es daily (hoy)
             return start.getTime();
         };
 
@@ -366,7 +337,9 @@ export const DataProvider = ({ children }) => {
         loadingData,
         businessId,
         businessStatus: isSimulating ? 'active' : businessStatus,
-        rutaDia, setRutaDia
+        rutaDia, setRutaDia,
+        notifications,
+        globalNotifications
     };
 
     return (

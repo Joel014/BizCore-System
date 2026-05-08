@@ -34,7 +34,7 @@ const Login = () => {
     }, []);
 
     const handleSubmit = async (e) => {
-        e.preventDefault();
+        if (e) e.preventDefault();
         setLoading(true);
 
         const emailClean = email.trim().toLowerCase();
@@ -43,11 +43,13 @@ const Login = () => {
             const userCredential = await login(emailClean, password);
             const user = userCredential.user;
 
+            /* 
             const isWhiteListed = user.email === 'admin@awa.com' || user.email === 'joelrsanchez.14@gmail.com';
             if (user && !user.emailVerified && !isWhiteListed) {
                 navigate('/verify-email');
                 return;
             }
+            */
 
             if (rememberMe) {
                 localStorage.setItem('remembered_email', emailClean);
@@ -62,7 +64,7 @@ const Login = () => {
                 icon: 'error',
                 title: 'Error de Acceso',
                 text: `Firebase dice: ${error.message}`,
-                confirmButtonColor: '#e71d36' // var(--danger)
+                confirmButtonColor: '#e71d36'
             });
         } finally {
             setLoading(false);
@@ -72,14 +74,11 @@ const Login = () => {
     const handleGoogleLogin = async () => {
         setLoading(true);
         try {
-            const result = await loginWithGoogle();
-            const user = result.user;
-            
-            // Note: Google emails are already verified by Firebase
-            navigate('/');
+            await loginWithGoogle();
+            navigate("/");
         } catch (error) {
             console.error(error);
-            Swal.fire('Error', 'No se pudo iniciar sesión con Google.', 'error');
+            Swal.fire('Error', 'No se pudo iniciar sesión con Google: ' + error.message, 'error');
         } finally {
             setLoading(false);
         }
@@ -146,6 +145,7 @@ const Login = () => {
                         required
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
+                        autoComplete="email"
                     />
 
                     <div style={{ position: 'relative' }}>
@@ -156,6 +156,7 @@ const Login = () => {
                             style={{ width: '100%', paddingRight: '40px' }}
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
+                            autoComplete="current-password"
                         />
                         <span
                             onClick={() => setShowPassword(!showPassword)}
@@ -195,20 +196,21 @@ const Login = () => {
 
                     <div style={{ position: 'relative', margin: '15px 0', textAlign: 'center' }}>
                         <span style={{ background: 'var(--bg-dark)', padding: '0 10px', color: 'var(--text-dim)', fontSize: '12px', position: 'relative', zIndex: 2 }}>o también</span>
-                        <hr style={{ border: 'none', borderTop: '1px solid rgba(255,255,255,0.05)', position: 'absolute', top: '50%', width: '100%', margin: 0 }} />
+                        <hr style={{ border: 'none', borderTop: '1px solid rgba(255, 255, 255, 0.05)', position: 'absolute', top: '50%', width: '100%', margin: 0 }} />
                     </div>
 
-                     <button
+                    <button
                         type="button"
                         onClick={handleGoogleLogin}
                         className="btn-google-minimal"
-                        style={{ 
-                            background: 'none', 
-                            border: 'none', 
-                            color: 'white', 
-                            fontWeight: '500', 
-                            display: 'flex', 
-                            alignItems: 'center', 
+                        disabled={loading}
+                        style={{
+                            background: 'none',
+                            border: 'none',
+                            color: 'white',
+                            fontWeight: '500',
+                            display: 'flex',
+                            alignItems: 'center',
                             justifyContent: 'center',
                             cursor: 'pointer',
                             marginTop: '10px',
@@ -217,15 +219,17 @@ const Login = () => {
                             width: '100%'
                         }}
                     >
-                        <img src="/img/google-logo.png" alt="Google" style={{ width: '24px', height: '24px' }} />
+                        <img 
+                            src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" 
+                            alt="Google" 
+                            style={{ width: '28px', height: '28px' }} 
+                        />
                         Continuar con Google
                     </button>
 
-                    <div style={{ marginTop: '30px', paddingTop: '20px', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
-                        <p style={{ color: 'var(--text-muted)', fontSize: '13px', margin: 0 }}>
-                            ¿No tienes cuenta para tu planta?
-                        </p>
-                        <button 
+                    <div style={{ marginTop: '30px', paddingTop: '20px', borderTop: '1px solid rgba(255, 255, 255, 0.05)' }}>
+                        <p style={{ color: 'var(--text-muted)', fontSize: '13px', margin: 0 }}>¿No tienes cuenta para tu planta?</p>
+                        <button
                             type="button"
                             onClick={() => navigate('/register')}
                             style={{
@@ -243,13 +247,13 @@ const Login = () => {
                         </button>
                     </div>
 
-                    <button 
+                    <button
                         type="button"
                         onClick={handleForgotPassword}
                         style={{
                             background: 'none',
                             border: 'none',
-                            color: 'rgba(255,255,255,0.3)',
+                            color: 'rgba(255, 255, 255, 0.3)',
                             fontSize: '11px',
                             cursor: 'pointer',
                             marginTop: '20px',

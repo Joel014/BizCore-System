@@ -4,6 +4,7 @@ import Sidebar from './Sidebar';
 import TopBar from './TopBar';
 import BottomNav from './BottomNav';
 import MobileMenu from './MobileMenu';
+import NotificationDrawer from './NotificationDrawer';
 import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
 
@@ -11,6 +12,7 @@ const Layout = ({ children }) => {
     const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [isFabOpen, setIsFabOpen] = useState(false);
+    const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
     const { hasPermission, isSuperAdmin, simulatedPlan, setSimulatedPlan, userMetadata } = useAuth();
     const { businessStatus } = useData();
     const location = useLocation();
@@ -23,8 +25,9 @@ const Layout = ({ children }) => {
     const [startY, setStartY] = useState(0);
     const [isPulling, setIsPulling] = useState(false);
 
-    // Reset scroll position on route change
+    // Reset scroll position and close menus on route change
     useEffect(() => {
+        setIsFabOpen(false);
         if (mainRef.current) {
             mainRef.current.scrollTop = 0;
         }
@@ -43,10 +46,16 @@ const Layout = ({ children }) => {
         setIsMenuOpen(!isMenuOpen);
     };
 
+    const toggleNotifications = () => {
+        setIsNotificationsOpen(!isNotificationsOpen);
+    };
+
     // Pull to Refresh Handlers
     const handleTouchStart = (e) => {
-        if (mainRef.current && mainRef.current.scrollTop === 0 && !isRefreshing) {
-            setStartY(e.touches[0].clientY);
+        const touchY = e.touches[0].clientY;
+        // Solo permitir Pull to Refresh si el scroll está arriba Y el toque empezó en la parte superior (top 150px)
+        if (mainRef.current && mainRef.current.scrollTop === 0 && !isRefreshing && touchY < 150) {
+            setStartY(touchY);
             setIsPulling(true);
         }
     };
@@ -121,6 +130,11 @@ const Layout = ({ children }) => {
                 toggleDrawer={toggleMobileDrawer}
             />
 
+            <NotificationDrawer
+                isOpen={isNotificationsOpen}
+                onClose={() => setIsNotificationsOpen(false)}
+            />
+
             <main 
                 className="main-content no-scrollbar" 
                 ref={mainRef}
@@ -131,12 +145,12 @@ const Layout = ({ children }) => {
                 {/* Pull to Refresh Indicator UI */}
                 <div className="ptr-container" style={{ height: `${pullDistance}px`, opacity: pullDistance > 20 ? 1 : 0 }}>
                     <div className={`ptr-indicator ${pullDistance > 20 ? 'visible' : ''} ${pullDistance > 80 ? 'ready' : ''} ${isRefreshing ? 'refreshing' : ''}`} 
-                         style={{ transform: `translateY(${Math.min(pullDistance - 70, 0)}px) rotate(${pullDistance * 3}deg)` }}>
-                        <img src="/img/new logo/icon-512.png" alt="Refreshing" />
+                         style={{ transform: `translateY(${Math.min(pullDistance - 70, 0)}px)` }}>
+                        <img src="/img/icon.png" alt="Refreshing" />
                     </div>
                 </div>
 
-                <TopBar toggleDrawer={toggleMobileDrawer} />
+                <TopBar toggleDrawer={toggleMobileDrawer} toggleNotifications={toggleNotifications} />
                 
                 {/* Simulation Alert Banner */}
                 {isSuperAdmin && simulatedPlan && (
@@ -231,7 +245,7 @@ const Layout = ({ children }) => {
                 )}
 
                 {/* Mobile Floating Action Button */}
-                {(hasPermission('planta') || hasPermission('camion')) && (
+                {(hasPermission('planta') || hasPermission('camion') || hasPermission('gastos')) && (
                     <div className="fab-container">
                         <div className={`fab-menu ${isFabOpen ? 'active' : ''}`}>
                             {hasPermission('planta') && (
@@ -244,6 +258,12 @@ const Layout = ({ children }) => {
                                 <button className="fab-item camion" onClick={() => handleFabNavigation('/camion')}>
                                     <span>Venta Camión</span>
                                     <i className="bi bi-truck"></i>
+                                </button>
+                            )}
+                            {hasPermission('gastos') && (
+                                <button className="fab-item gastos" onClick={() => handleFabNavigation('/gastos')}>
+                                    <span>Gasto</span>
+                                    <i className="bi bi-wallet2"></i>
                                 </button>
                             )}
                         </div>

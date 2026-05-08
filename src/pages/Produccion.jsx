@@ -9,6 +9,36 @@ import {
 import Swal from 'sweetalert2';
 import { formatDate, formatTime } from '../utils/formatters';
 
+const playTimerSound = () => {
+    try {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContext) return;
+        const ctx = new AudioContext();
+
+        const playNote = (freq, startTime, duration) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, ctx.currentTime + startTime);
+            
+            gain.gain.setValueAtTime(0, ctx.currentTime + startTime);
+            gain.gain.linearRampToValueAtTime(0.3, ctx.currentTime + startTime + 0.05);
+            gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + startTime + duration);
+            
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(ctx.currentTime + startTime);
+            osc.stop(ctx.currentTime + startTime + duration);
+        };
+
+        // Play a premium double chime
+        playNote(880, 0, 0.4);      // A5
+        playNote(1108.73, 0.15, 0.6); // C#6
+    } catch(e) {
+        console.error('Audio error', e);
+    }
+};
+
 const Produccion = () => {
     const { loadingData, businessId } = useData();
     const { userMetadata } = useAuth();
@@ -21,6 +51,8 @@ const Produccion = () => {
     const [botellones, setBotellones] = useState(0);
     const [historial, setHistorial] = useState([]);
     const [loading, setLoading] = useState(false);
+    const [filtros, setFiltros] = useState([]);
+    const [cleaningAssistant, setCleaningAssistant] = useState(null); // { id, step, remaining, washTime, rinseTime, filterName }
 
     // Default filter to current month 'YYYY-MM'
     const now = new Date();
@@ -54,6 +86,121 @@ const Produccion = () => {
         });
         return () => unsubscribe();
     }, [businessId]);
+
+    // Listener for Filters
+    useEffect(() => {
+        if (!businessId) return;
+        const q = query(collection(db, "mantenimiento_filtros"), where("businessId", "==", businessId));
+        const unsubscribe = onSnapshot(q, (snapshot) => {
+            const list = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            setFiltros(list);
+        });
+        return () => unsubscribe();
+    }, [businessId]);
+
+    // Cleaning Assistant Ticking Logic
+    useEffect(() => {
+        if (!cleaningAssistant) return;
+
+        const interval = setInterval(() => {
+            setCleaningAssistant(prev => {
+                if (!prev || prev.remaining <= 0) return prev;
+                return { ...prev, remaining: prev.remaining - 1 };
+            });
+        }, 1000);
+
+        return () => clearInterval(interval);
+    }, [cleaningAssistant]);
+
+    // Play sound when timer hits 0
+    useEffect(() => {
+        if (cleaningAssistant && cleaningAssistant.remaining === 0) {
+            playTimerSound();
+        }
+    }, [cleaningAssistant?.remaining]);
+
+    const handleOpenWashConfig = async (filter) => {
+        const { value: formValues } = await Swal.fire({
+            title: '<span style="font-size: 24px; font-weight: 800;">Configurar Lavado</span>',
+            html: `
+                <div style="color: rgba(255,255,255,0.5); margin-bottom: 25px;">${filter.name}</div>
+                <div style="display: flex; flex-direction: column; gap: 15px;">
+                    <div style="background: rgba(255,255,255,0.03); padding: 20px; border-radius: 15px; display: flex; justify-content: space-between; align-items: center; border: 1px solid rgba(255,255,255,0.05);">
+                        <span style="font-size: 13px; font-weight: 700; color: rgba(255,255,255,0.7);">1. RETROLAVADO (Min)</span>
+                        <input id="wash-min" type="number" value="${filter.tiempoLavado || 10}" style="width: 70px; background: #0f172a; border: 1px solid rgba(255,255,255,0.2); color: white; border-radius: 8px; padding: 5px; text-align: center; font-weight: 800;">
+                    </div>
+                    <div style="background: rgba(255,255,255,0.03); padding: 20px; border-radius: 15px; display: flex; justify-content: space-between; align-items: center; border: 1px solid rgba(255,255,255,0.05);">
+                        <span style="font-size: 13px; font-weight: 700; color: rgba(255,255,255,0.7);">2. ENJUAGUE (Min)</span>
+                        <input id="rinse-min" type="number" value="${filter.tiempoEnjuague || 5}" style="width: 70px; background: #0f172a; border: 1px solid rgba(255,255,255,0.2); color: white; border-radius: 8px; padding: 5px; text-align: center; font-weight: 800;">
+                    </div>
+                </div>
+            `,
+            showCancelButton: true,
+            confirmButtonText: 'INICIAR',
+            cancelButtonText: 'Cancelar',
+            confirmButtonColor: '#00c1b6',
+            background: '#0f172a',
+            color: 'white',
+            customClass: {
+                confirmButton: 'swal-btn-premium',
+                popup: 'swal-popup-rounded'
+            },
+            preConfirm: () => {
+                return {
+                    wash: parseInt(document.getElementById('wash-min').value) || 10,
+                    rinse: parseInt(document.getElementById('rinse-min').value) || 5
+                };
+            }
+        });
+
+        if (formValues) {
+            setCleaningAssistant({
+                id: filter.id,
+                filterName: filter.name,
+                step: 1,
+                washTime: formValues.wash,
+                rinseTime: formValues.rinse,
+                remaining: formValues.wash * 60
+            });
+        }
+    };
+
+    const handleNextAssistantStep = async () => {
+        if (!cleaningAssistant) return;
+
+        if (cleaningAssistant.step === 1) {
+            // Move to Step 2
+            setCleaningAssistant(prev => ({
+                ...prev,
+                step: 2,
+                remaining: prev.rinseTime * 60
+            }));
+        } else {
+            // Finish
+            const filterId = cleaningAssistant.id;
+            setCleaningAssistant(null);
+            
+            try {
+                const filterRef = doc(db, "mantenimiento_filtros", filterId);
+                await runTransaction(db, async (transaction) => {
+                    transaction.update(filterRef, { lastMaintenance: Date.now() });
+                });
+                
+                Swal.fire({
+                    title: '<span style="font-size: 28px; font-weight: 800;">¡Excelente!</span>',
+                    text: 'Mantenimiento registrado con éxito.',
+                    icon: 'success',
+                    confirmButtonText: 'OK',
+                    confirmButtonColor: '#00c1b6',
+                    background: '#0f172a',
+                    color: 'white',
+                    customClass: { popup: 'swal-popup-rounded' }
+                });
+            } catch (e) {
+                console.error(e);
+            }
+        }
+    };
 
     // Filter history by selected month
     const historyItems = useMemo(() => {
@@ -185,6 +332,130 @@ const Produccion = () => {
                 Swal.fire('Error', 'No se pudo eliminar el registro.', 'error');
             }
         }
+    };
+
+    // --- FILTER MAINTENANCE ACTIONS ---
+    const handleAddFilter = async () => {
+        const { value: formValues } = await Swal.fire({
+            title: 'Configurar Nuevo Filtro',
+            html: `
+                <div style="text-align: left; display: flex; flex-direction: column; gap: 15px;">
+                    <div class="prod-input-group">
+                        <label style="color: var(--primary); font-weight: 700;">Nombre del Filtro</label>
+                        <input id="swal-filter-name" class="prod-modern-input" placeholder="Ej: Filtro de Carbón" style="width: 100%;">
+                    </div>
+                    <div class="prod-input-group">
+                        <label style="color: var(--primary); font-weight: 700;">Tipo de Material</label>
+                        <select id="swal-filter-type" class="prod-modern-input" style="width: 100%; appearance: auto;">
+                            <option value="arena">Arena / Grava</option>
+                            <option value="carbón">Carbón Activado</option>
+                            <option value="resina">Resina Catiónica</option>
+                            <option value="sedimento">Sedimento / Pulidores</option>
+                            <option value="otro">Otro Material</option>
+                        </select>
+                    </div>
+                    <div class="swal-timer-inputs">
+                        <div class="prod-input-group">
+                            <label style="color: var(--primary); font-weight: 700;">Lavado (min)</label>
+                            <input id="swal-filter-wash" type="number" class="prod-modern-input" value="5" style="width: 100%;">
+                        </div>
+                        <div class="prod-input-group">
+                            <label style="color: #00c1b6; font-weight: 700;">Enjuague (min)</label>
+                            <input id="swal-filter-rinse" type="number" class="prod-modern-input" value="2" style="width: 100%;">
+                        </div>
+                    </div>
+                    <div class="prod-input-group">
+                        <label style="color: #ff9f43; font-weight: 700;">Frecuencia Ideal (Días)</label>
+                        <input id="swal-filter-freq" type="number" class="prod-modern-input" value="3" style="width: 100%;" placeholder="Ej: 3">
+                        <small style="color: rgba(255,255,255,0.4); font-size: 11px;">Cada cuántos días debe hacerse el lavado</small>
+                    </div>
+                </div>
+            `,
+            showCancelButton: true,
+            confirmButtonText: 'Guardar Filtro',
+            cancelButtonText: 'Cancelar',
+            background: 'var(--bg-main)',
+            color: 'white',
+            preConfirm: () => {
+                const name = document.getElementById('swal-filter-name').value;
+                const type = document.getElementById('swal-filter-type').value;
+                const wash = parseInt(document.getElementById('swal-filter-wash').value) || 5;
+                const rinse = parseInt(document.getElementById('swal-filter-rinse').value) || 2;
+                const freq = parseInt(document.getElementById('swal-filter-freq').value) || 3;
+                if (!name) return Swal.showValidationMessage('El nombre es obligatorio');
+                return { name, type, wash, rinse, freq };
+            }
+        });
+
+        if (formValues) {
+            try {
+                await addDoc(collection(db, "mantenimiento_filtros"), {
+                    businessId,
+                    name: formValues.name,
+                    type: formValues.type,
+                    tiempoLavado: formValues.wash,
+                    tiempoEnjuague: formValues.rinse,
+                    frecuenciaMantenimiento: formValues.freq,
+                    lastMaintenance: Date.now(),
+                    createdAt: serverTimestamp()
+                });
+                Swal.fire({ title: '¡Filtro Añadido!', icon: 'success', timer: 1500, showConfirmButton: false });
+            } catch (error) {
+                console.error(error);
+                Swal.fire('Error', 'No se pudo añadir el filtro', 'error');
+            }
+        }
+    };
+
+    const handleCancelWash = () => {
+        setCleaningAssistant(null);
+    };
+
+    const handleDeleteFilter = async (id) => {
+        const result = await Swal.fire({
+            title: '¿Eliminar Filtro?',
+            text: "Esta acción borrará el historial de este filtro permanentemente.",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'Sí, borrar',
+            cancelButtonColor: '#ff4757',
+            background: 'var(--bg-main)',
+            color: 'white'
+        });
+
+        if (result.isConfirmed) {
+            try {
+                await deleteDoc(doc(db, "mantenimiento_filtros", id));
+                Swal.fire('Eliminado', '', 'success');
+            } catch (error) {
+                Swal.fire('Error', 'No se pudo eliminar', 'error');
+            }
+        }
+    };
+
+    const getFilterStatus = (lastDate, frequencyDays = 3) => {
+        // diffDays is how many days have passed since the last maintenance
+        const diffDays = Math.max(0, Math.floor((Date.now() - lastDate) / (1000 * 60 * 60 * 24)));
+        
+        // Calculate health: 100% when diffDays is 0. 
+        // Decreases linearly based on the frequency defined.
+        let health = 100 - Math.floor((diffDays / frequencyDays) * 100);
+        if (health < 0) health = 0; // Don't go below 0%
+        if (health > 100) health = 100;
+
+        let label = 'Óptimo';
+        let color = '#00c1b6'; // Emerald
+        let pulse = false;
+
+        if (health === 0) {
+            label = 'Crítico'; color = '#ff4757'; pulse = true; // Red
+        } else if (health <= 30) {
+            label = 'Atención Requerida'; color = '#ff9f43'; pulse = true; // Orange
+        } else if (health <= 60) {
+            label = 'Estado Medio'; color = '#00c2ff'; pulse = false; // Blue
+        }
+
+        return { label, color, health, pulse };
     };
 
     if (loadingData) return <div className="p-4">Cargando producción...</div>;
@@ -336,7 +607,131 @@ const Produccion = () => {
                     </div>
                 </div>
 
+                {/* --- FILTER MAINTENANCE SECTION (Phase 102) --- */}
+                <div className="filter-maintenance-section animate__animated animate__fadeInUp" style={{ gridColumn: '1 / -1' }}>
+                    <div className="produccion-glass-card no-hover" style={{ padding: 'min(25px, 5vw)' }}>
+                        <div className="filter-section-header">
+                            <div className="filter-header-title-box">
+                                <div className="glow-icon-box glow-emerald" style={{ width: '42px', height: '42px', fontSize: '18px', background: 'rgba(0, 193, 182, 0.1)', color: '#00c1b6', border: '1px solid rgba(0, 193, 182, 0.2)' }}>
+                                    <i className="bi bi-shield-check"></i>
+                                </div>
+                                <h3 className="filter-header-title">
+                                    <span className="mobile-hide">Mantenimiento de Filtros</span>
+                                    <span className="desktop-hide">Filtros</span>
+                                </h3>
+                            </div>
+                            <button className="btn-add-filter" onClick={handleAddFilter}>
+                                <i className="bi bi-plus-lg"></i>
+                                <span className="btn-text">Añadir Filtro</span>
+                            </button>
+                        </div>
+
+                        {filtros.length === 0 ? (
+                            <div style={{ textAlign: 'center', padding: '40px', background: 'rgba(255,255,255,0.02)', borderRadius: '20px', border: '1px dashed rgba(255,255,255,0.1)' }}>
+                                <i className="bi bi-funnel" style={{ fontSize: '30px', color: 'rgba(255,255,255,0.1)', marginBottom: '10px', display: 'block' }}></i>
+                                <p style={{ color: 'rgba(255,255,255,0.3)', margin: 0, fontSize: '13px' }}>No hay filtros registrados en la planta.</p>
+                            </div>
+                        ) : (
+                            <div className="filter-grid">
+                                {filtros.map(filter => {
+                                    const freq = filter.frecuenciaMantenimiento || 3;
+                                    const status = getFilterStatus(filter.lastMaintenance, freq);
+                                    const daysElapsed = Math.floor((Date.now() - filter.lastMaintenance) / (1000 * 60 * 60 * 24));
+                                    
+                                    return (
+                                        <div key={filter.id} className="filter-card-premium animate__animated animate__zoomIn" style={{ '--status-color': status.color }}>
+                                            
+                                            <div className="filter-info-premium">
+                                                <span className="filter-type-label">{filter.type || 'Filtro'}</span>
+                                                <h4 className="filter-name">{filter.name}</h4>
+                                            </div>
+
+                                            <div className="health-container">
+                                                <div className="health-header">
+                                                    <span>Salud del Medio</span>
+                                                    <span className="health-value" style={{ color: status.color }}>{status.health}%</span>
+                                                </div>
+                                                <div className="health-bar-track">
+                                                    <div className="health-bar-fill" style={{ width: `${status.health}%`, '--status-color': status.color }}></div>
+                                                </div>
+                                            </div>
+
+                                            <div className="filter-stats-grid">
+                                                <div className="stat-premium">
+                                                    <i className="bi bi-clock-history"></i>
+                                                    <span>Hace {daysElapsed === 0 ? 'hoy' : `${daysElapsed} días`}</span>
+                                                </div>
+                                                <div className="stat-premium">
+                                                    <i className="bi bi-calendar-check"></i>
+                                                    <span>Frec. {freq} días</span>
+                                                </div>
+                                            </div>
+
+                                            <div style={{ display: 'flex', gap: '12px' }}>
+                                                <button 
+                                                    className="btn-maint-action-premium" 
+                                                    onClick={() => handleOpenWashConfig(filter)}
+                                                >
+                                                    <i className="bi bi-arrow-repeat"></i> Retrolavado
+                                                </button>
+                                                <button 
+                                                    className="btn-delete-premium" 
+                                                    onClick={() => handleDeleteFilter(filter.id)}
+                                                    title="Eliminar Filtro"
+                                                >
+                                                    <i className="bi bi-trash3"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </div>
+                </div>
+
             </div>
+
+            {/* CLEANING ASSISTANT MODAL (PREMIUM) */}
+            {cleaningAssistant && (
+                <div className="assistant-overlay-premium animate__animated animate__fadeIn">
+                    <div className="assistant-modal-premium animate__animated animate__zoomIn">
+                        <div className="assistant-header-premium">
+                            <h2 className="assistant-title-premium">Asistente de Limpieza</h2>
+                            <div className="assistant-subtitle-premium">{cleaningAssistant.filterName}</div>
+                        </div>
+
+                        <div className="progress-container-premium">
+                            <div className="progress-line-track">
+                                <div className="progress-line-fill" style={{ width: cleaningAssistant.step === 2 ? '100%' : '0%' }}></div>
+                            </div>
+                            <div className={`step-node-premium ${cleaningAssistant.step >= 1 ? 'active' : ''}`}>1</div>
+                            <div className={`step-node-premium ${cleaningAssistant.step >= 2 ? 'active' : ''}`}>2</div>
+                        </div>
+
+                        <div className="timer-box-premium">
+                            <div className="timer-stage-premium">
+                                {cleaningAssistant.step === 1 ? 'Retrolavado' : 'Enjuague Rápido'}
+                            </div>
+                            <div className="digital-clock-premium">
+                                {Math.floor(cleaningAssistant.remaining / 60).toString().padStart(2, '0')}:
+                                {(cleaningAssistant.remaining % 60).toString().padStart(2, '0')}
+                            </div>
+                            <div className="instruction-premium">
+                                <i className="bi bi-arrow-left-right"></i>
+                                {cleaningAssistant.step === 1 ? 'Mueva a BACKWASH.' : 'Mueva a RINSE.'}
+                            </div>
+                        </div>
+
+                        <div className="assistant-actions-premium">
+                            <button className="btn-cancel-premium" onClick={handleCancelWash}>Cancelar</button>
+                            <button className="btn-next-premium" onClick={handleNextAssistantStep}>
+                                {cleaningAssistant.step === 1 ? 'Siguiente' : 'Finalizar'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

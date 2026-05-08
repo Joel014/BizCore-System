@@ -1,10 +1,13 @@
 import React, { createContext, useState, useEffect, useContext } from 'react';
-import { onAuthStateChanged, signInWithEmailAndPassword, signOut, signInWithPopup, signInWithRedirect, getRedirectResult } from 'firebase/auth';
+import { GoogleAuthProvider, onAuthStateChanged, signInWithEmailAndPassword, signOut, signInWithPopup, signInWithRedirect, getRedirectResult } from 'firebase/auth';
 import { app, db, auth, googleProvider } from '../services/firebase';
 import { doc, onSnapshot, updateDoc } from 'firebase/firestore';
 import { PLAN_TIES, hasFeature, isMarketableFeature } from '../constants/plans';
 
-const AuthContext = createContext();
+const AuthContext = createContext({
+    hasPermission: () => false,
+    isFeatureLocked: () => false
+});
 
 export const useAuth = () => useContext(AuthContext);
 
@@ -24,7 +27,7 @@ export const AuthProvider = ({ children }) => {
             setCurrentUser(user);
             
             // Check for redirect result on start
-            getRedirectResult(auth).catch(err => console.error("Redirect Error:", err));
+            // getRedirectResult(auth).catch(err => console.error("Redirect Error:", err));
             
             // Failsafe: Ensure loading is never infinite
             const failsafeTimeout = setTimeout(() => {
@@ -106,16 +109,11 @@ export const AuthProvider = ({ children }) => {
                             setLoading(false);
                         }
                     } else {
-                        // FALLBACK: Wait for new register
+                        // FALLBACK: Solo para el desarrollador maestro
                         const masterEmails = ['joelrsanchez.14@gmail.com'];
                         if (masterEmails.includes(user.email.toLowerCase())) {
                             setUserMetadata({ role: 'superadmin', permissions: ['all'] });
                             setBusinessId('default');
-                            setBusinessPlan(PLAN_TIES.PRO);
-                        } else if (user.email.toLowerCase() === 'admin@awa.com') {
-                            // admin@awa.com es un Owner regular, no SuperAdmin
-                            setUserMetadata({ role: 'owner', permissions: ['all'], businessId: 'admin' });
-                            setBusinessId('admin');
                             setBusinessPlan(PLAN_TIES.PRO);
                         }
                         clearTimeout(failsafeTimeout);
@@ -150,7 +148,7 @@ export const AuthProvider = ({ children }) => {
     };
 
     const loginWithGoogle = () => {
-        return signInWithRedirect(auth, googleProvider);
+        console.log("Auth:", auth); console.log("Provider:", googleProvider); const provider = new GoogleAuthProvider(); return signInWithPopup(auth, provider);
     };
 
     const logout = () => {

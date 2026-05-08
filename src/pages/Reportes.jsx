@@ -41,23 +41,33 @@ const Reportes = () => {
     // 1. Data Filtering Logic
     const filteredData = useMemo(() => {
         const now = new Date();
-        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-        const yesterday = today - (24 * 60 * 60 * 1000);
-        const sevenDaysAgo = today - (7 * 24 * 60 * 60 * 1000);
-        const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const todayTs = today.getTime();
+        
+        // Yesterday
+        const yesterdayStart = todayTs - (24 * 60 * 60 * 1000);
+        
+        // This Week (Starting Monday)
+        const dayOfWeek = now.getDay(); 
+        const diffToMonday = (dayOfWeek === 0 ? 6 : dayOfWeek - 1);
+        const startOfWeek = new Date(todayTs - (diffToMonday * 24 * 60 * 60 * 1000)).getTime();
+        
+        // This Month
+        const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
 
         return ventas.filter(v => {
             const ts = v.timestamp || 0;
             switch (filterType) {
-                case 'hoy': return ts >= today;
-                case 'ayer': return ts >= yesterday && ts < today;
-                case 'semana': return ts >= sevenDaysAgo;
-                case 'mes': return ts >= monthStart;
+                case 'hoy': return ts >= todayTs;
+                case 'ayer': return ts >= yesterdayStart && ts < todayTs;
+                case 'semana': return ts >= startOfWeek;
+                case 'mes': return ts >= startOfMonth;
                 case 'custom':
-                    const s = new Date(dateRange.start).getTime();
-                    const e = new Date(dateRange.end);
-                    e.setHours(23, 59, 59, 999);
-                    return ts >= s && ts <= e.getTime();
+                    if (!dateRange.start || !dateRange.end) return true;
+                    // Force local time parsing
+                    const s = new Date(dateRange.start + 'T00:00:00').getTime();
+                    const e = new Date(dateRange.end + 'T23:59:59').getTime();
+                    return ts >= s && ts <= e;
                 default: return true;
             }
         });
@@ -351,8 +361,8 @@ const Reportes = () => {
 
                 <div className="attendance-calendar">
                     {/* Header days */}
-                    {['D', 'L', 'M', 'M', 'J', 'V', 'S'].map(d => (
-                        <div key={d} style={{ textAlign: 'center', fontSize: '13px', fontWeight: 'bold', color: 'var(--text-muted)', paddingBottom: '8px' }}>{d}</div>
+                    {['D', 'L', 'M', 'M', 'J', 'V', 'S'].map((d, idx) => (
+                        <div key={`${d}-${idx}`} style={{ textAlign: 'center', fontSize: '13px', fontWeight: 'bold', color: 'var(--text-muted)', paddingBottom: '8px' }}>{d}</div>
                     ))}
 
                     {/* Empty days for alignment */}
@@ -461,23 +471,29 @@ const Reportes = () => {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '15px' }}>
                     <div className="filter-pills-wrapper">
                         <div className="filter-pills" style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-                            {['hoy', 'ayer', 'semana', 'mes', 'custom'].map(type => (
+                            {[
+                                { id: 'hoy', label: 'Hoy' },
+                                { id: 'ayer', label: 'Ayer' },
+                                { id: 'semana', label: 'Esta Semana' },
+                                { id: 'mes', label: 'Este Mes' },
+                                { id: 'custom', label: 'Personalizado' }
+                            ].map(item => (
                                 <button
-                                    key={type}
-                                    className={`pill-btn ${filterType === type ? 'active' : ''}`}
-                                    onClick={() => setFilterType(type)}
+                                    key={item.id}
+                                    className={`pill-btn ${filterType === item.id ? 'active' : ''}`}
+                                    onClick={() => setFilterType(item.id)}
                                     style={{
                                         padding: '8px 16px',
                                         borderRadius: '12px',
                                         border: 'none',
-                                        background: filterType === type ? 'var(--primary)' : 'rgba(255,255,255,0.05)',
-                                        color: filterType === type ? 'white' : 'var(--text-muted)',
+                                        background: filterType === item.id ? 'var(--primary)' : 'rgba(255,255,255,0.05)',
+                                        color: filterType === item.id ? 'white' : 'var(--text-muted)',
                                         fontWeight: '600',
                                         cursor: 'pointer',
                                         transition: 'all 0.3s ease'
                                     }}
                                 >
-                                    {type.charAt(0).toUpperCase() + type.slice(1)}
+                                    {item.label}
                                 </button>
                             ))}
                         </div>
@@ -505,57 +521,49 @@ const Reportes = () => {
 
             {/* Main Stats Grid */}
             <div className="reports-stats-grid">
-                <div className="stat-card stat-success">
-                    <div className="stat-body">
-                        <div className="icon-box"><i className="bi bi-cash-stack"></i></div>
-                        <div className="stat-details">
-                            <span className="label">Ingresos Totales</span>
-                            <div className="value">{formatCurrency(stats.ingresos)}</div>
-                            <div style={{ fontSize: '11px', color: '#2ecc71', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                <i className="bi bi-arrow-up-right"></i> Periodo Actual
-                            </div>
+                <div className="produccion-glass-card stat-card stat-success">
+                    <div className="glow-icon-box"><i className="bi bi-cash-stack"></i></div>
+                    <div className="stat-details">
+                        <span className="label">Ingresos Totales</span>
+                        <div className="value">{formatCurrency(stats.ingresos)}</div>
+                        <div style={{ fontSize: '11px', color: '#2ecc71', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                            <i className="bi bi-arrow-up-right"></i> Periodo Actual
                         </div>
                     </div>
                 </div>
 
-                <div className="stat-card stat-danger">
-                    <div className="stat-body">
-                        <div className="icon-box"><i className="bi bi-wallet2"></i></div>
-                        <div className="stat-details">
-                            <span className="label">Gastos Totales</span>
-                            <div className="value">{formatCurrency(stats.gastos)}</div>
-                            <div style={{ fontSize: '11px', color: '#ff4757', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                <i className="bi bi-arrow-down-right"></i> Controlado
-                            </div>
+                <div className="produccion-glass-card stat-card stat-danger">
+                    <div className="glow-icon-box"><i className="bi bi-wallet2"></i></div>
+                    <div className="stat-details">
+                        <span className="label">Gastos Totales</span>
+                        <div className="value">{formatCurrency(stats.gastos)}</div>
+                        <div style={{ fontSize: '11px', color: '#ff4757', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                            <i className="bi bi-arrow-down-right"></i> Controlado
                         </div>
                     </div>
                 </div>
 
-                <div className="stat-card stat-primary">
-                    <div className="stat-body">
-                        <div className="icon-box"><i className="bi bi-graph-up-arrow"></i></div>
-                        <div className="stat-details">
-                            <span className="label">Ganancia Neta (Caja)</span>
-                            <div className="value">{formatCurrency(stats.neto)}</div>
-                            <div style={{ fontSize: '11px', color: '#ffa502', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                <i className="bi bi-exclamation-circle-fill"></i> Pendiente: {formatCurrency(stats.porCobrar)}
-                            </div>
+                <div className="produccion-glass-card stat-card stat-primary">
+                    <div className="glow-icon-box"><i className="bi bi-graph-up-arrow"></i></div>
+                    <div className="stat-details">
+                        <span className="label">Ganancia Neta (Caja)</span>
+                        <div className="value">{formatCurrency(stats.neto)}</div>
+                        <div style={{ fontSize: '11px', color: '#ffa502', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                            <i className="bi bi-exclamation-circle-fill"></i> Pendiente: {formatCurrency(stats.porCobrar)}
                         </div>
                     </div>
                 </div>
 
-                <div className="stat-card stat-info">
-                    <div className="stat-body">
-                        <div className="icon-box"><i className="bi bi-droplet-fill"></i></div>
-                        <div className="stat-details">
-                            <span className="label">Botellones</span>
-                            <div className="value">{stats.botellones}</div>
-                            {stats.ticketPromedio > 0 && (
-                                <div style={{ fontSize: '11px', color: 'var(--primary)', fontWeight: 'bold' }}>
-                                    <i className="bi bi-tag-fill"></i> Prom: {formatCurrency(stats.ticketPromedio)}
-                                </div>
-                            )}
-                        </div>
+                <div className="produccion-glass-card stat-card stat-info">
+                    <div className="glow-icon-box"><i className="bi bi-droplet-fill"></i></div>
+                    <div className="stat-details">
+                        <span className="label">Botellones</span>
+                        <div className="value">{stats.botellones}</div>
+                        {stats.ticketPromedio > 0 && (
+                            <div style={{ fontSize: '11px', color: 'var(--primary)', fontWeight: 'bold' }}>
+                                <i className="bi bi-tag-fill"></i> Prom: {formatCurrency(stats.ticketPromedio)}
+                            </div>
+                        )}
                     </div>
                 </div>
             </div>

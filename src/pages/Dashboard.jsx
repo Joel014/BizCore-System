@@ -708,7 +708,7 @@ const Dashboard = ({ setActiveTab }) => {
                         <i className="bi bi-box-seam"></i>
                     </div>
                     <div className="stat-details">
-                        <div className="label">Stock Planta</div>
+                        <div className="label">Planta de stock</div>
                         <div className="value">--</div>
                         <div className="stat-change">
                             Prod: 0 - Menos: 0
@@ -959,7 +959,7 @@ const Dashboard = ({ setActiveTab }) => {
                                                 onClick={() => window.cobrarWhatsApp(activeDebtorId, total)}
                                                 style={{ flex: 1, padding: '12px 6px', background: 'linear-gradient(135deg, #25d366 0%, #128c7e 100%)', color: 'white', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', fontWeight: '800', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontSize: '13px', textTransform: 'uppercase', boxShadow: '0 4px 15px rgba(37, 211, 102, 0.2)', transition: 'all 0.2s' }}
                                             >
-                                                <i className="bi bi-whatsapp" style={{ fontSize: '16px' }}></i> Cobrar
+                                                <i className="bi bi-whatsapp" style={{ fontSize: '16px' }}></i> Cobra
                                             </button>
                                         </div>
 

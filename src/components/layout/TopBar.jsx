@@ -3,12 +3,15 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
 
-const TopBar = ({ toggleDrawer }) => {
-    const { currentUser } = useAuth();
-    const { profile, rutaDia } = useData();
+const TopBar = ({ toggleDrawer, toggleNotifications }) => {
+    const { profile, notifications = [], rutaDia = [], globalNotifications = [] } = useData();
     const [currentDate, setCurrentDate] = useState('');
     
-    const hasPendingRoute = (rutaDia || []).some(cliente => cliente.estado === 'pendiente');
+    // Action-based notifications + 1 unified route notification if active + Global Tips
+    const systemNotifs = notifications.filter(n => n.type !== 'ruta').length;
+    const totalNotifs = systemNotifs + (rutaDia.length > 0 ? 1 : 0) + globalNotifications.length;
+    const hasNotifications = totalNotifs > 0;
+
     const location = useLocation();
     const navigate = useNavigate();
 
@@ -23,7 +26,7 @@ const TopBar = ({ toggleDrawer }) => {
         '/produccion': { title: 'Producción', icon: 'bi-bar-chart-steps' },
         '/clientes': { title: 'Clientes', icon: 'bi-people' },
         '/empleados': { title: 'Empleados', icon: 'bi-person-badge' },
-        '/config': { title: 'Ajustes', icon: 'bi-gear' },
+        '/config': { title: 'Configuración', icon: 'bi-gear' },
         '/perfil': { title: 'Mi Perfil', icon: 'bi-person-circle' }
     };
 
@@ -56,33 +59,40 @@ const TopBar = ({ toggleDrawer }) => {
             </div>
 
             <div className="bar-right" style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
-                <div title="Notificaciones" onClick={() => navigate('/ruta', { replace: location.pathname !== '/dashboard' })} style={{
+                <div title="Notificaciones" onClick={toggleNotifications} style={{
                     cursor: 'pointer',
                     width: '36px',
                     height: '36px',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    background: 'rgba(255,255,255,0.03)',
+                    background: 'rgba(0, 194, 255, 0.1)',
                     border: 'none',
                     borderRadius: '50%',
-                    color: 'var(--text-muted)',
+                    color: 'var(--primary)',
                     transition: 'var(--transition-fast)',
                     position: 'relative',
                     fontSize: '14px'
                 }}>
                     <i className="bi bi-bell-fill"></i>
-                    {hasPendingRoute && (
+                    {hasNotifications && (
                         <span style={{
                             position: 'absolute',
-                            top: '8px',
-                            right: '8px',
-                            width: '8px',
-                            height: '8px',
-                            backgroundColor: '#ff4757',
-                            borderRadius: '50%',
-                            boxShadow: '0 0 6px rgba(255, 71, 87, 0.8)'
-                        }}></span>
+                            top: '-2px',
+                            right: '-2px',
+                            minWidth: '16px',
+                            height: '16px',
+                            padding: '0 4px',
+                            backgroundColor: 'rgb(255, 71, 87)',
+                            color: 'rgb(255, 255, 255)',
+                            borderRadius: '8px',
+                            fontSize: '10px',
+                            fontWeight: 'bold',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            boxShadow: 'rgba(255, 71, 87, 0.8) 0px 0px 6px'
+                        }}>{totalNotifs}</span>
                     )}
                 </div>
 
@@ -95,7 +105,7 @@ const TopBar = ({ toggleDrawer }) => {
                         display: 'flex', 
                         alignItems: 'center', 
                         justifyContent: 'center',
-                        background: 'rgba(255,255,255,0.05)',
+                        background: 'rgba(255, 255, 255, 0.05)',
                         border: 'none'
                     }}>
                         {profile?.photoBase64 ? (

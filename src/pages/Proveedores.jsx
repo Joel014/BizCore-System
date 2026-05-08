@@ -27,7 +27,6 @@ const Proveedores = () => {
     const [nombre, setNombre] = useState('');
     const [telefono, setTelefono] = useState('');
     const [direccion, setDireccion] = useState('');
-    const [email, setEmail] = useState('');
     const [categoriaMaterial, setCategoriaMaterial] = useState('');
     const [editingId, setEditingId] = useState(null);
 
@@ -49,7 +48,6 @@ const Proveedores = () => {
                 nombre,
                 telefono: telefono || '',
                 direccion: direccion || '',
-                email: email || '',
                 categoriaMaterial: categoriaMaterial || '',
                 updatedAt: serverTimestamp()
             };
@@ -79,7 +77,6 @@ const Proveedores = () => {
         setNombre('');
         setTelefono('');
         setDireccion('');
-        setEmail('');
         setCategoriaMaterial('');
         setEditingId(null);
     };
@@ -88,7 +85,6 @@ const Proveedores = () => {
         setNombre(p.nombre);
         setTelefono(p.telefono || '');
         setDireccion(p.direccion || '');
-        setEmail(p.email || '');
         setCategoriaMaterial(p.categoriaMaterial || '');
         setEditingId(p.id);
         setShowForm(true);
@@ -217,11 +213,6 @@ const Proveedores = () => {
                             <div className="prod-input-group">
                                 <label style={{ fontSize: '12px' }}><i className="bi bi-telephone-fill"></i> Teléfono</label>
                                 <input type="text" className="prod-modern-input" value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder="809-000-0000" style={{ height: '42px', fontSize: '14px' }} />
-                            </div>
-
-                            <div className="prod-input-group">
-                                <label style={{ fontSize: '12px' }}><i className="bi bi-envelope-fill"></i> Email</label>
-                                <input type="email" className="prod-modern-input" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="contacto@empresa.com" style={{ height: '42px', fontSize: '14px' }} />
                             </div>
 
                             <div className="prod-input-group" style={{ gridColumn: isMobile ? 'unset' : 'span 2' }}>

@@ -7,7 +7,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/img/app-icon-192.png" />
   <link rel="manifest" href="/manifest.json" />
   <meta name="theme-color" content="#0e2036" />
-  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>BizCore | Sistema de Ventas de Agua</title>
@@ -30,18 +30,19 @@
       transition: opacity 0.5s ease;
     }
     .splash-logo {
-      width: 300px; height: 300px;
+      width: 600px; height: 600px;
+      max-width: 90vw;
       aspect-ratio: 1/1;
       object-fit: contain;
       animation: pulse 2s infinite ease-in-out;
     }
     @keyframes pulse {
       0% { transform: scale(0.95); opacity: 0.8; }
-      50% { transform: scale(1); opacity: 1; filter: drop-shadow(0 0 35px rgba(0, 193, 182, 0.4)); }
+      50% { transform: scale(1.05); opacity: 1; filter: drop-shadow(0 0 45px rgba(0, 193, 182, 0.4)); }
       100% { transform: scale(0.95); opacity: 0.8; }
     }
     .splash-text {
-      margin-top: 30px;
+      margin-top: -40px;
       font-family: 'Outfit', sans-serif;
       color: rgba(255,255,255,0.6);
       font-size: 14px;
@@ -54,7 +55,7 @@
 
 <body>
   <div id="bizcore-splash">
-    <img src="/img/app-icon-512.png" class="splash-logo" alt="BizCore Logo" width="300">
+    <img src="/img/icon.png" class="splash-logo" alt="BizCore Logo" width="600">
     <div class="splash-text">Cargando Sistema</div>
   </div>
   <div id="root"></div>

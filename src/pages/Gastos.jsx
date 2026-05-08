@@ -8,15 +8,25 @@ import Swal from 'sweetalert2';
 
 const Gastos = () => {
     const { ventasDelDia, ventas, businessId } = useData();
-    const { currentUser } = useAuth();
+    const { currentUser, isAdmin } = useAuth();
     const [categoria, setCategoria] = useState('General');
     const [subtipo, setSubtipo] = useState('');
     const [monto, setMonto] = useState('');
     const [descripcion, setDescripcion] = useState('');
     const [loading, setLoading] = useState(false);
 
-    // Filter today's expenses
-    const gastosHoy = useMemo(() => ventasDelDia.filter(v => v.tipo?.toLowerCase() === 'gasto'), [ventasDelDia]);
+    // Filter today's expenses based on user role
+    const gastosHoy = useMemo(() => {
+        const allGastos = ventasDelDia.filter(v => v.tipo?.toLowerCase() === 'gasto');
+        if (isAdmin) return allGastos;
+        
+        // Si no es admin, solo ve lo que él mismo registró
+        const userEmail = currentUser?.email?.toLowerCase();
+        return allGastos.filter(g => 
+            (g.vendedor || g.usuario || '').toLowerCase() === userEmail
+        );
+    }, [ventasDelDia, isAdmin, currentUser]);
+
     const totalGastosHoy = useMemo(() => gastosHoy.reduce((acc, curr) => acc + Math.abs(curr.total || 0), 0), [gastosHoy]);
 
     // Calculate monthly expenses
@@ -62,7 +72,19 @@ const Gastos = () => {
                 concepto: 'Gasto',
                 descripcion: descripcion.trim() || `Gasto ${categoria}`,
                 total: -Math.abs(value),
-                usuario: currentUser?.email || 'admin'
+                usuario: currentUser?.email || 'admin',
+                vendedor: currentUser?.email || 'admin'
+            });
+
+            // Create system notification
+            await addDoc(collection(db, "notificaciones"), {
+                businessId,
+                type: 'sistema',
+                title: 'Gasto Registrado',
+                message: `Se registró un gasto de ${categoria} por ${formatCurrency(value)}.`,
+                target: '/gastos',
+                timestamp: Date.now(),
+                icon: 'bi-wallet2'
             });
 
             Swal.fire({
@@ -84,7 +106,7 @@ const Gastos = () => {
 
     return (
         <div id="view-gastos" className="view active animate__animated animate__fadeIn" style={{ maxWidth: '1400px', margin: '0 auto' }}>
-            <div className="produccion-glass-card dashboard-welcome-card header-card-compact">
+            <div className="produccion-glass-card dashboard-welcome-card header-card-compact mobile-hide">
                 <div className="card-header-premium">
                     <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
                         <div className="glow-icon-box glow-red" style={{ width: '45px', height: '45px', fontSize: '22px' }}>
@@ -95,27 +117,29 @@ const Gastos = () => {
                 </div>
             </div>
 
-            {/* Gastos Summary Card */}
-            <div className="produccion-glass-card gastos-summary-grid" style={{ marginBottom: '25px' }}>
-                <div className="summary-stat-box">
-                    <div className="summary-label">Egresos del Día</div>
-                    <div className="summary-value red-text">{formatCurrency(totalGastosHoy)}</div>
+            {/* Gastos Summary Card - SOLO PARA ADMINS */}
+            {isAdmin && (
+                <div className="produccion-glass-card gastos-summary-grid">
+                    <div className="summary-stat-box">
+                        <div className="summary-label">Egresos del Día</div>
+                        <div className="summary-value red-text">{formatCurrency(totalGastosHoy)}</div>
+                    </div>
+                    <div className="summary-stat-box no-border">
+                        <div className="summary-label">Acumulado del Mes</div>
+                        <div className="summary-value orange-text">{formatCurrency(totalGastosMes)}</div>
+                    </div>
                 </div>
-                <div className="summary-stat-box no-border">
-                    <div className="summary-label">Acumulado del Mes</div>
-                    <div className="summary-value orange-text">{formatCurrency(totalGastosMes)}</div>
-                </div>
-            </div>
+            )}
 
             <div className="gastos-main-grid">
                 {/* Left: Registration Form */}
-                <div className="produccion-glass-card" style={{ height: 'fit-content', padding: '30px' }}>
-                    <div className="card-header-premium" style={{ marginBottom: '25px', borderBottom: '1px solid rgba(255,255,255,0.05)', paddingBottom: '20px' }}>
+                <div className="produccion-glass-card" style={{ marginBottom: '20px' }}>
+                    <div className="card-header-premium" style={{ marginBottom: '25px', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '10px', borderBottom: '1px solid rgba(255,255,255,0.05)', paddingBottom: '20px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
-                            <div className="glow-icon-box" style={{ width: '45px', height: '45px', fontSize: '22px', background: 'rgba(255,71,87,0.1)', color: '#ff4757', boxShadow: '0 0 15px rgba(255,71,87,0.2)' }}>
+                            <div className="glow-icon-box" style={{ width: 'clamp(35px, 10vw, 45px)', height: 'clamp(35px, 10vw, 45px)', fontSize: 'clamp(16px, 5vw, 22px)', background: 'rgba(255,71,87,0.1)', color: '#ff4757', boxShadow: '0 0 15px rgba(255,71,87,0.2)' }}>
                                 <i className="bi bi-plus-circle-fill"></i>
                             </div>
-                            <h3 className="premium-title" style={{ margin: 0, fontSize: '18px' }}>Registrar Gasto</h3>
+                            <h3 className="premium-title" style={{ margin: 0, fontSize: 'clamp(16px, 5vw, 18px)' }}>Registrar Gasto</h3>
                         </div>
                     </div>
 
@@ -175,13 +199,13 @@ const Gastos = () => {
                 </div>
 
                 {/* Right: History View */}
-                <div className="produccion-glass-card" style={{ padding: '30px' }}>
-                    <div className="card-header-premium" style={{ marginBottom: '25px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.05)', paddingBottom: '15px' }}>
+                <div className="produccion-glass-card">
+                    <div className="card-header-premium" style={{ marginBottom: '25px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', borderBottom: '1px solid rgba(255,255,255,0.05)', paddingBottom: '15px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
-                            <div className="glow-icon-box glow-blue" style={{ width: '45px', height: '45px', fontSize: '22px' }}>
+                            <div className="glow-icon-box glow-blue" style={{ width: 'clamp(35px, 10vw, 45px)', height: 'clamp(35px, 10vw, 45px)', fontSize: 'clamp(16px, 5vw, 22px)' }}>
                                 <i className="bi bi-clock-history"></i>
                             </div>
-                            <h3 className="premium-title" style={{ margin: 0, fontSize: '22px' }}>Actividad de Hoy</h3>
+                            <h3 className="premium-title" style={{ margin: 0, fontSize: 'clamp(16px, 5vw, 22px)' }}>{isAdmin ? 'Actividad de Hoy' : 'Mis Gastos de Hoy'}</h3>
                         </div>
                         <span className="badge-total-hoy" style={{ background: 'rgba(255,255,255,0.05)', color: 'white', padding: '5px 15px', borderRadius: '12px', fontSize: '14px' }}>
                             {gastosHoy.length} registros
@@ -210,22 +234,32 @@ const Gastos = () => {
                                         <div className="activity-icon-box">
                                             <i className={`bi ${getCategoryIcon(g.categoria)}`}></i>
                                         </div>
-                                        <div>
-                                            <div style={{ fontWeight: '700', fontSize: '17px', color: 'white' }}>{g.subtipo || 'Gasto General'}</div>
+                                        <div style={{ minWidth: 0 }}>
+                                            <div style={{ 
+                                                fontWeight: '700', 
+                                                fontSize: 'clamp(14px, 4vw, 17px)', 
+                                                color: 'white',
+                                                whiteSpace: 'nowrap',
+                                                overflow: 'hidden',
+                                                textOverflow: 'ellipsis'
+                                            }}>
+                                                {g.subtipo || 'Gasto General'}
+                                            </div>
                                             <div style={{ color: 'var(--text-muted)', fontSize: '13px', marginTop: '4px' }}>
                                                 {g.categoria} • {new Date(g.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                                {isAdmin && <span style={{ marginLeft: '10px', color: 'rgba(255,255,255,0.3)' }}>• Por: {g.usuario?.split('@')[0]}</span>}
                                             </div>
                                         </div>
                                     </div>
-                                    <div style={{ textAlign: 'right' }}>
-                                        <div style={{ fontWeight: '800', color: '#ff4757', fontSize: '18px' }}>
+                                    <div style={{ textAlign: 'right', flexShrink: 0, marginLeft: '10px' }}>
+                                        <div style={{ 
+                                            fontWeight: '800', 
+                                            color: '#ff4757', 
+                                            fontSize: 'clamp(14px, 4.5vw, 18px)',
+                                            whiteSpace: 'nowrap'
+                                        }}>
                                             -{formatCurrency(Math.abs(g.total))}
                                         </div>
-                                        {g.descripcion && g.descripcion !== `Gasto ${g.categoria}` && (
-                                            <div style={{ fontSize: '12px', color: 'var(--text-muted)', maxWidth: '200px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: '4px' }}>
-                                                {g.descripcion}
-                                            </div>
-                                        )}
                                     </div>
                                 </div>
                             ))

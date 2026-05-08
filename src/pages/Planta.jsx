@@ -279,11 +279,12 @@ const Planta = () => {
                                 <span>Cantidad de Botellones</span>
                                 <span style={{ color: 'var(--primary)' }}>{config.precioLocal !== undefined ? config.precioLocal : 25} RD$ c/u</span>
                             </label>
-                            <div style={{ display: 'flex', gap: '10px' }}>
+                            <div style={{ display: 'flex', gap: '8px', flexWrap: 'nowrap', alignItems: 'center', width: '100%' }}>
                                 <input
                                     type="number"
                                     id="qtyLocal"
                                     className="prod-modern-input"
+                                    style={{ flex: 1, minWidth: '0', margin: 0 }}
                                     placeholder="Cant."
                                     value={qtyLocal}
                                     onChange={(e) => setQtyLocal(e.target.value)}
@@ -291,8 +292,8 @@ const Planta = () => {
                                     min="0"
                                     inputMode="decimal"
                                 />
-                                <button className="btn-premium-grad" id="btnLocal" onClick={handleVentaLocal} style={{ width: 'auto', padding: '0 25px', margin: 0 }} disabled={loadingData}>
-                                    <i className="bi bi-check-lg desktop-hide" style={{ marginRight: '5px' }}></i> Vender
+                                <button className="btn-premium-grad btn-compact-venta" id="btnLocal" onClick={handleVentaLocal} style={{ margin: 0 }} disabled={loadingData}>
+                                    <span>Vender</span>
                                 </button>
                             </div>
                         </div>

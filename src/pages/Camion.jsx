@@ -153,6 +153,17 @@ const Camion = () => {
 
             await addDoc(collection(db, "ventas"), ventaData);
             
+            // Create system notification
+            await addDoc(collection(db, "notificaciones"), {
+                businessId,
+                type: 'sistema',
+                title: 'Venta Registrada',
+                message: `Se registró una venta de camión (${qty} bot.) por ${totalCalculado} RD$.`,
+                target: '/historial',
+                timestamp: Date.now(),
+                icon: 'bi-cart-check-fill'
+            });
+            
             // Deduct from inventory (Botellón)
             await updateInventoryStock("Botellón", qty);
 
@@ -299,7 +310,7 @@ const Camion = () => {
                             <><span className="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Procesando...</>
                         ) : (
                             <><i className="bi bi-check-circle-fill desktop-hide" style={{ marginRight: '8px' }}></i>
-                                <span className="desktop-hide">Registrar Venta Camión</span>
+                                <span className="desktop-hide" style={{ fontSize: '15px' }}>Registrar Venta</span>
                                 <span className="mobile-hide">Vender</span>
                             </>
                         )}

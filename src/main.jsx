@@ -9,11 +9,11 @@ createRoot(document.getElementById('root')).render(
   </StrictMode>,
 )
 
-// Register Service Worker for PWA
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js')
-      .then(reg => console.log('SW Registered!', reg))
-      .catch(err => console.log('SW Reg Error:', err));
-  });
-}
+// Register Service Worker for PWA (Disabled in Dev)
+// if ('serviceWorker' in navigator) {
+//   window.addEventListener('load', () => {
+//     navigator.serviceWorker.register('/sw.js')
+//       .then(reg => console.log('SW Registered!', reg))
+//       .catch(err => console.log('SW Reg Error:', err));
+//   });
+// }

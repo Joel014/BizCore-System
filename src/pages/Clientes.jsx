@@ -170,6 +170,17 @@ const Clientes = () => {
                 createdAt: serverTimestamp()
             });
 
+            // Create system notification
+            await addDoc(collection(db, "notificaciones"), {
+                businessId,
+                type: 'ruta',
+                title: 'Nuevo Cliente en Ruta',
+                message: `Se ha añadido a ${cliente.nombre} a la ruta de hoy.`,
+                target: '/ruta',
+                timestamp: Date.now(),
+                icon: 'bi-truck'
+            });
+
             setSearchTerm('');
             if (document.activeElement instanceof HTMLElement) {
                 document.activeElement.blur();
@@ -359,7 +370,7 @@ const Clientes = () => {
                             </div>
 
                             <div className="prod-input-group" style={{ gridColumn: 'span 2' }}>
-                                <label><i className="bi bi-box-seam-fill"></i> Stock de Botellones</label>
+                                <label><i className="bi bi-box-seam-fill"></i> Stock de Botellones prestados</label>
                                 <input 
                                     type="number" 
                                     className="prod-modern-input" 
@@ -402,12 +413,12 @@ const Clientes = () => {
                                     </p>
                                 </div>
                                 
-                                <div style={{ display: 'flex', gap: '6px', background: 'rgba(255,255,255,0.05)', padding: '4px', borderRadius: '12px' }}>
-                                     <button className="btn-action-glass" onClick={() => handleSetLocation(c)} title="Fijar" style={{ color: '#ff4b5c', width: '32px', height: '32px', padding: 0, borderRadius: '8px' }}>
-                                         <i className="bi bi-geo-alt-fill" style={{ fontSize: '14px' }}></i>
+                                <div style={{ display: 'flex', gap: '6px', background: 'rgba(255,255,255,0.03)', padding: '5px', borderRadius: '12px' }}>
+                                     <button className="btn-action-glass" onClick={() => handleSetLocation(c)} title="Fijar Ubicación" style={{ background: 'rgba(255, 71, 87, 0.1)', color: '#ff4757', width: '34px', height: '34px', padding: 0, borderRadius: '10px', border: '1px solid rgba(255, 71, 87, 0.1)' }}>
+                                         <i className="bi bi-geo-alt-fill" style={{ fontSize: '15px' }}></i>
                                      </button>
-                                     <button className="btn-action-glass" onClick={() => handleViewMap(c)} title="Mapa" style={{ color: 'var(--primary)', width: '32px', height: '32px', padding: 0, borderRadius: '8px' }}>
-                                         <i className="bi bi-map-fill" style={{ fontSize: '14px' }}></i>
+                                     <button className="btn-action-glass" onClick={() => handleViewMap(c)} title="Ver en Mapa" style={{ background: 'rgba(0, 194, 255, 0.1)', color: '#00c2ff', width: '34px', height: '34px', padding: 0, borderRadius: '10px', border: '1px solid rgba(0, 194, 255, 0.1)' }}>
+                                         <i className="bi bi-map-fill" style={{ fontSize: '15px' }}></i>
                                      </button>
                                 </div>
                             </div>
@@ -434,9 +445,9 @@ const Clientes = () => {
                                 </div>
                             </div>
 
-                            <div className="client-actions" style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '8px', marginBottom: c.telefono ? '10px' : '0' }}>
-                                <button className="btn-action-glass" onClick={() => handleAddToRoute(c)} title="Añadir a Ruta" style={{ color: 'var(--secondary)', height: '38px', padding: 0 }}>
-                                    <i className="bi bi-truck" style={{ fontSize: '16px' }}></i>
+                            <div className="client-actions" style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '10px', marginBottom: c.telefono ? '12px' : '0' }}>
+                                <button className="btn-action-glass" onClick={() => handleAddToRoute(c)} title="Añadir a Ruta" style={{ background: 'rgba(255, 165, 2, 0.1)', color: '#ffa502', border: '1px solid rgba(255, 165, 2, 0.1)', height: '40px', padding: 0 }}>
+                                    <i className="bi bi-truck" style={{ fontSize: '18px' }}></i>
                                 </button>
                                  <button className="btn-action-glass" onClick={() => { 
                                      Swal.fire({
@@ -445,17 +456,17 @@ const Clientes = () => {
                                          icon: 'info',
                                          confirmButtonText: 'Entendido'
                                      });
-                                 }} title="Registrar Abono" style={{ color: '#ffa502', height: '38px', padding: 0 }}>
-                                     <i className="bi bi-plus-circle-dotted" style={{ fontSize: '16px' }}></i>
+                                 }} title="Registrar Abono" style={{ background: 'rgba(241, 196, 15, 0.1)', color: '#f1c40f', border: '1px solid rgba(241, 196, 15, 0.1)', height: '40px', padding: 0 }}>
+                                     <i className="bi bi-plus-circle-dotted" style={{ fontSize: '18px' }}></i>
                                  </button>
-                                <button className="btn-action-glass" onClick={() => handleSaldarDeudas(c)} title="Saldar Deudas" style={{ color: '#f1c40f', height: '38px', padding: 0 }}>
-                                    <i className="bi bi-cash-stack" style={{ fontSize: '16px' }}></i>
+                                <button className="btn-action-glass" onClick={() => handleSaldarDeudas(c)} title="Saldar Deudas" style={{ background: 'rgba(0, 193, 182, 0.1)', color: 'var(--primary)', border: '1px solid rgba(0, 193, 182, 0.1)', height: '40px', padding: 0 }}>
+                                    <i className="bi bi-cash-stack" style={{ fontSize: '18px' }}></i>
                                 </button>
-                                <button className="btn-action-glass" onClick={() => handleEdit(c)} title="Editar" style={{ color: 'var(--primary)', height: '38px', padding: 0 }}>
-                                    <i className="bi bi-pencil-square" style={{ fontSize: '16px' }}></i>
+                                <button className="btn-action-glass" onClick={() => handleEdit(c)} title="Editar" style={{ background: 'rgba(0, 194, 255, 0.1)', color: '#00c2ff', border: '1px solid rgba(0, 194, 255, 0.1)', height: '40px', padding: 0 }}>
+                                    <i className="bi bi-pencil-square" style={{ fontSize: '18px' }}></i>
                                 </button>
-                                <button className="btn-action-glass" onClick={() => handleDelete(c.id)} title="Eliminar" style={{ color: '#e74c3c', height: '38px', padding: 0 }}>
-                                    <i className="bi bi-trash-fill" style={{ fontSize: '16px' }}></i>
+                                <button className="btn-action-glass" onClick={() => handleDelete(c.id)} title="Eliminar" style={{ background: 'rgba(255, 71, 87, 0.1)', color: '#ff4757', border: '1px solid rgba(255, 71, 87, 0.1)', height: '40px', padding: 0 }}>
+                                    <i className="bi bi-trash-fill" style={{ fontSize: '18px' }}></i>
                                 </button>
                             </div>
 

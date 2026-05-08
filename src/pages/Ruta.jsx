@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useData } from '../context/DataContext';
+import { useAuth } from '../context/AuthContext';
 import { db } from '../services/firebase';
 import { collection, addDoc, deleteDoc, doc, updateDoc, onSnapshot, query, orderBy, serverTimestamp, increment, getDoc } from 'firebase/firestore';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
@@ -29,6 +30,7 @@ function ChangeView({ center, zoom }) {
 
 const Ruta = () => {
     const { clientes, empleados, rutaDia = [], loadingData, businessId, config } = useData();
+    const { currentUser } = useAuth();
     const [showClientesModal, setShowClientesModal] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedChofer, setSelectedChofer] = useState('');
@@ -193,7 +195,10 @@ const Ruta = () => {
                 clienteId: item.clienteId,
                 clienteNombre: item.nombre,
                 estadoPago: isPaid ? 'pagado' : 'pendiente',
-                choferId: selectedChofer || 'Sin Chofer'
+                choferId: selectedChofer || 'Sin Chofer',
+                vendedor: currentUser?.email || 'Sistema',
+                vendedorEmail: currentUser?.email || 'Sistema',
+                usuario: currentUser?.email || 'Sistema'
             };
 
             await addDoc(collection(db, "ventas"), ventaData);
@@ -300,10 +305,10 @@ const Ruta = () => {
                                 alignItems: 'center',
                                 justifyContent: 'center',
                                 gap: '8px',
-                                width: isMobile ? '100%' : 'auto'
+                                width: isMobile ? '100%' : 'auto',
+                                whiteSpace: 'nowrap'
                             }}
                         >
-                            <i className="bi bi-person-plus-fill" style={{ fontSize: '18px' }}></i>
                             <span>Añadir Cliente</span>
                         </button>
                     </div>

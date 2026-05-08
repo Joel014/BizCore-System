@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useData } from '../../context/DataContext';
 import Swal from 'sweetalert2';
 
 const MobileMenu = ({ isOpen, onClose }) => {
     const { logout, hasPermission, isSuperAdmin } = useAuth();
+    const { rutaDia = [] } = useData();
     const navigate = useNavigate();
     const location = useLocation();
 
@@ -152,13 +154,13 @@ const MobileMenu = ({ isOpen, onClose }) => {
                     <DrawerItem to="/ruta" iconClass="bi bi-map" label="Ruta" feature="ruta" colorClass="ruta" />
                     <DrawerItem to="/gastos" iconClass="bi bi-wallet2" label="Gastos" feature="gastos" colorClass="gastos" />
                     <DrawerItem to="/produccion" iconClass="bi bi-bar-chart-steps" label="Producción" feature="produccion" colorClass="produccion" />
-                    <DrawerItem to="/empleados" iconClass="bi bi-person-badge" label="HR" feature="empleados" colorClass="hr" />
+                    <DrawerItem to="/empleados" iconClass="bi bi-person-badge" label="RH" feature="empleados" colorClass="hr" />
                     
                     <DrawerItem to="/proveedores" iconClass="bi bi-truck-flatbed" label="Proveedores" feature="proveedores" />
                     <DrawerItem to="/inventario" iconClass="bi bi-box-seam" label="Inventario" feature="inventario" />
                     
                     <DrawerItem to="/subscription" iconClass="bi bi-gem" label="Suscripción" feature="dashboard" />
-                    <DrawerItem to="/config" iconClass="bi bi-gear" label="Config" feature="dashboard" colorClass="config" />
+                    <DrawerItem to="/config" iconClass="bi bi-gear" label="Configuración" feature="dashboard" colorClass="config" />
 
                     {isSuperAdmin && (
                         <NavLink to="/superadmin" className="drawer-btn" onClick={onClose} replace={location.pathname !== '/dashboard'}>

@@ -1,13 +1,15 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useData } from '../context/DataContext';
+import { useAuth } from '../context/AuthContext'; // Importar useAuth
 import { formatCurrency, formatTime, formatDate } from '../utils/formatters';
 import { db } from '../services/firebase';
 import { doc, deleteDoc } from 'firebase/firestore';
 import Skeleton from '../components/common/Skeleton';
 
 const Historial = () => {
-    const { ventas, clientes, loadingData } = useData();
+    const { ventas, clientes, empleados, loadingData } = useData();
+    const { isAdmin, currentUser, userMetadata } = useAuth(); // Asegurar userMetadata aquí
     const [filterType, setFilterType] = useState('Todos'); // Todos, Local, Delivery, Camión, Gasto
     const [filterPeriod, setFilterPeriod] = useState('Hoy'); // Hoy, Ayer, Semana, Mes, Todo
     const [expandedId, setExpandedId] = useState(null);
@@ -76,9 +78,33 @@ const Historial = () => {
         });
     }, [ventas, filterPeriod]);
 
-    // 2. Logic for Type Filtering
+    // 2. Logic for Type Filtering & Role Filtering
     const historyItems = useMemo(() => {
         let items = filteredByDate;
+
+        // --- FILTRO DE ROL INTELIGENTE POR ÁREA ---
+        if (!isAdmin && currentUser?.email) {
+            const userEmail = currentUser.email.toLowerCase();
+            const userType = userMetadata?.type || ''; // 'camion' o 'planta'
+            
+            // Buscar si este usuario tiene un empleadoId asociado
+            const myEmpleado = empleados?.find(e => (e.email || '').toLowerCase() === userEmail);
+            const myEmpleadoId = myEmpleado?.id;
+
+            items = items.filter(t => {
+                const vendedor = (t.vendedorEmail || t.vendedor || t.usuario || '').toLowerCase();
+                const wasAuthor = vendedor === userEmail || t.createdBy?.toLowerCase() === userEmail;
+                const wasChofer = myEmpleadoId && t.choferId === myEmpleadoId;
+                
+                // Nueva Lógica: Ver todo lo de su área aunque lo registre el admin
+                const subTipo = (t.subtipo || '').toLowerCase();
+                const isMyArea = (userType === 'camion' && (subTipo === 'camion' || t.tipo === 'camión')) ||
+                                 (userType === 'planta' && subTipo === 'local');
+
+                return wasAuthor || wasChofer || isMyArea;
+            });
+        }
+
         if (filterType !== 'Todos') {
             items = items.filter(v => {
                 const typeS = v.tipo?.toLowerCase() || '';
@@ -92,7 +118,7 @@ const Historial = () => {
             });
         }
         return items.sort((a, b) => b.timestamp - a.timestamp);
-    }, [filteredByDate, filterType]);
+    }, [filteredByDate, filterType, isAdmin, currentUser, userMetadata]);
 
     const handleEdit = (item) => {
         setEditingItem(item);
@@ -222,40 +248,51 @@ const Historial = () => {
                     </div>
                 </div>
 
-                <div className="history-header-controls">
-                    <div className="ph-filters-wrapper">
-                        <div className="ph-filter-group">
-                            <span className="ph-filter-label">Tipo</span>
-                            <div className="ph-filter-chips">
-                                {['Todos', 'Local', 'Delivery', 'Camión', 'Gasto'].map(type => (
-                                    <button
-                                        key={type}
-                                        className={`ph-filter-chip ${filterType === type ? 'active' : ''}`}
-                                        onClick={() => setFilterType(type)}
-                                        disabled={loadingData}
-                                    >
-                                        {type === 'Gasto' ? 'Gastos' : type}
-                                    </button>
-                                ))}
-                            </div>
+                <div className="bizcore-filter-bar">
+                    <div className="bizcore-segment-group">
+                        <span className="bizcore-segment-label">Filtrar por Tipo</span>
+                        <div className="bizcore-segmented-control no-scrollbar">
+                            {[
+                                { id: 'Todos', label: 'Todos', icon: 'bi-grid-fill' },
+                                { id: 'Local', label: 'Planta', icon: 'bi-shop' },
+                                { id: 'Delivery', label: 'Delivery', icon: 'bi-bicycle' },
+                                { id: 'Camión', label: 'Camión', icon: 'bi-truck' },
+                                { id: 'Gasto', label: 'Gastos', icon: 'bi-cash-stack' },
+                                { id: 'Otros', label: 'Otros', icon: 'bi-three-dots' }
+                            ].map(item => (
+                                <button
+                                    key={item.id}
+                                    className={`bizcore-segment-item ${filterType === item.id ? 'active' : ''}`}
+                                    onClick={() => setFilterType(item.id)}
+                                    disabled={loadingData}
+                                >
+                                    <i className={`bi ${item.icon}`}></i>
+                                    <span>{item.label}</span>
+                                </button>
+                            ))}
                         </div>
+                    </div>
 
-                        <div className="ph-filter-group">
-                            <span className="ph-filter-label">Periodo</span>
-                            <div className="ph-filter-chips">
-                                {['Hoy', 'Ayer', 'Semana', 'Mes', 'Todo'].map(period => (
-                                    <button
-                                        key={period}
-                                        className={`ph-filter-chip ${filterPeriod === period ? 'active' : ''}`}
-                                        onClick={() => setFilterPeriod(period)}
-                                        disabled={loadingData}
-                                    >
-                                        {period === 'Semana' ? 'Esta Semana' :
-                                            period === 'Mes' ? 'Este Mes' :
-                                                period === 'Todo' ? 'Todo' : period}
-                                    </button>
-                                ))}
-                            </div>
+                    <div className="bizcore-segment-group">
+                        <span className="bizcore-segment-label">Seleccionar Periodo</span>
+                        <div className="bizcore-segmented-control no-scrollbar">
+                            {[
+                                { id: 'Hoy', label: 'Hoy', icon: 'bi-calendar-check' },
+                                { id: 'Ayer', label: 'Ayer', icon: 'bi-calendar-minus' },
+                                { id: 'Semana', label: 'Esta Semana', icon: 'bi-calendar-range' },
+                                { id: 'Mes', label: 'Este Mes', icon: 'bi-calendar-month' },
+                                { id: 'Todo', label: 'Todo', icon: 'bi-infinity' }
+                            ].map(item => (
+                                <button
+                                    key={item.id}
+                                    className={`bizcore-segment-item ${filterPeriod === item.id ? 'active' : ''}`}
+                                    onClick={() => setFilterPeriod(item.id)}
+                                    disabled={loadingData}
+                                >
+                                    <i className={`bi ${item.icon}`}></i>
+                                    <span>{item.label}</span>
+                                </button>
+                            ))}
                         </div>
                     </div>
                 </div>
@@ -326,6 +363,14 @@ const Historial = () => {
                                     </div>
                                 ) : (
                                     historyItems.map(item => {
+                                        const formatMobileClientName = (name) => {
+                                            if (!name) return '';
+                                            const words = name.split(' ');
+                                            if (words.length >= 2) {
+                                                return `${words[0]} ${words[1].substring(0, 3)}...`;
+                                            }
+                                            return name;
+                                        };
                                         const type = item.tipo?.toLowerCase() || 'venta';
                                         const isGasto = type === 'gasto';
                                         const isExpanded = expandedId === item.id;
@@ -348,14 +393,14 @@ const Historial = () => {
                                                                 <div className="ph-mobile-info-column">
                                                                     <span className="ph-mobile-title">
                                                                         {isGasto ? (item.concepto?.replace(/registrado/gi, '').trim() || 'Gasto') : 
-                                                                         item.subtipo === 'camion' ? (item.clienteNombre?.split(' ').slice(0, 2).join(' ') || 'Camión') :
+                                                                         item.subtipo === 'camion' ? (formatMobileClientName(item.clienteNombre) || 'Camión') :
                                                                          item.subtipo === 'local' ? 'Planta' :
-                                                                         item.subtipo === 'delivery' ? (item.clienteNombre?.split(' ').slice(0, 2).join(' ') || 'Delivery') :
+                                                                         item.subtipo === 'delivery' ? (formatMobileClientName(item.clienteNombre) || 'Delivery') :
                                                                          item.subtipo === 'otro' ? (item.concepto || item.descripcion || 'Otros') : 
                                                                          (item.concepto || 'Venta')}
                                                                     </span>
                                                                     <span className="ph-mobile-subtitle">
-                                                                        {formatTime(item.timestamp)}
+                                                                        {formatDate(item.timestamp)}
                                                                     </span>
                                                                 </div>
                                                             </div>
@@ -374,11 +419,17 @@ const Historial = () => {
                                                             <div className="ph-mobile-expanded-content animate__animated animate__fadeIn">
                                                                 <div className="ph-mobile-details-list">
                                                                     <div className="ph-mobile-detail-row">
-                                                                        <span className="ph-label">Fecha del Servicio:</span>
-                                                                        <span className="ph-value">{formatDate(item.timestamp)}</span>
+                                                                        <span className="ph-label">Hora:</span>
+                                                                        <span className="ph-value">{formatTime(item.timestamp)}</span>
                                                                     </div>
                                                                     {!isGasto && (
                                                                         <>
+                                                                            {item.clienteNombre && (
+                                                                                <div className="ph-mobile-detail-row">
+                                                                                    <span className="ph-label">Cliente:</span>
+                                                                                    <span className="ph-value">{item.clienteNombre}</span>
+                                                                                </div>
+                                                                            )}
                                                                             <div className="ph-mobile-detail-row">
                                                                                 <span className="ph-label">Cant:</span>
                                                                                 <span className="ph-value">{item.cantidad || 1}</span>
